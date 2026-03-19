@@ -57,19 +57,19 @@ def main(args=None):
 
     # load classify tsv
     classify = pl.read_csv(
-        args.classify_tsv, separator='\t', null_values=["NA"], columns=['seq_name', 'topology', 'provirus']
+        args.classify_tsv, separator='\t', null_values=["NA"], columns=['uhvdb_id', 'topology', 'provirus']
     )
 
     # load bacphlip tsv
     bacphlip = pl.read_csv(
-        args.bacphlip_tsv, separator='\t', null_values=["NA"], new_columns=['seq_name', 'virulent', 'temperate']
+        args.bacphlip_tsv, separator='\t', null_values=["NA"], new_columns=['uhvdb_id', 'virulent', 'temperate']
     )
 
     # load protein2hash tsv
     protein2hash = (
         pl.read_csv(args.protein2hash_tsv, separator='\t')
             .rename({'hash': 'cds_id'})
-            .with_columns([pl.col('protein_id').str.replace(r"_[^_]*$", "").alias('seq_name')])
+            .with_columns([pl.col('protein_id').str.replace(r"_[^_]*$", "").alias('uhvdb_id')])
     )
 
     # load pharokka tsv
@@ -95,7 +95,7 @@ def main(args=None):
     phrog_integrases = (
         phrogs
             .filter(pl.col('annot').str.contains(r'integrase|recombinase'))
-            .group_by('seq_name')
+            .group_by('uhvdb_id')
             .len()
             .rename({'len': 'phrog_integrases'})
     )
@@ -103,7 +103,7 @@ def main(args=None):
     phrog_integration_excision = (
         phrogs
             .filter(pl.col('category').str.contains('integration and excision'))
-            .group_by('seq_name')
+            .group_by('uhvdb_id')
             .len()
             .rename({'len': 'phrog_integration_excision'})
     )
@@ -115,7 +115,7 @@ def main(args=None):
             .with_columns(pl.col('integration').cast(pl.Float64))
             .filter(pl.col('integration') >= 0.9)
             .join(protein2hash, on='cds_id', how='left')
-            .group_by('seq_name')
+            .group_by('uhvdb_id')
             .len()
             .rename({'len': 'empathi_integration'})
     )
@@ -123,10 +123,10 @@ def main(args=None):
     # combine all results
     (
         classify
-            .join(bacphlip, on='seq_name', how='inner')
-            .join(phrog_integrases, on='seq_name', how='left')
-            .join(phrog_integration_excision, on='seq_name', how='left')
-            .join(empathi, on='seq_name', how='left')
+            .join(bacphlip, on='uhvdb_id', how='inner')
+            .join(phrog_integrases, on='uhvdb_id', how='left')
+            .join(phrog_integration_excision, on='uhvdb_id', how='left')
+            .join(empathi, on='uhvdb_id', how='left')
             .write_csv(args.output, separator='\t')
     )
 

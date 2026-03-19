@@ -7,25 +7,27 @@ process MCL {
     tuple val(meta), path(tsv_gz)
 
     output:
-    tuple val(meta), path("${meta.id}.mcl.gz")      , emit: mcl_gz
-    tuple val(meta), path("${meta.id}.gani.tsv.gz") , emit: tsv_gz
-    path(".command.log")                            , emit: log
-    path(".command.sh")                             , emit: script
+    tuple val(meta), path("${meta.id}_mcl.gz")      , emit: mcl_gz
+    // path(".command.log")                            , emit: log
+    // path(".command.sh")                             , emit: script
 
     script:
     """
     ### Decompress
-    gunzip -c ${tsv_gz} > ${meta.id}.gani.tsv
+    gunzip -c ${tsv_gz} > ${meta.id}_gani.tsv
 
     ### Run MCL
     mcl \\
-        ${meta.id}.gani.tsv \\
+        ${meta.id}_gani.tsv \\
         --abc \\
         -sort revsize \\
         -te ${task.cpus} \\
-        -o ${meta.id}.mcl
+        -o ${meta.id}_mcl
 
     ### Compress
-    gzip ${meta.id}.mcl ${meta.id}.gani.tsv
+    gzip ${meta.id}_mcl
+
+    ### Cleanup
+    rm ${meta.id}_gani.tsv
     """
 }

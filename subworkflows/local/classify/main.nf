@@ -408,7 +408,7 @@ workflow CLASSIFY {
     // steps:
     // - Combine files (script)
     //--------------------------------------------
-    ch_catheader_input = UHVDB_VIRUSFILTER.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:"new_classify" ], tsv_gz, 1, 'tsv.gz' ] }
+    ch_catheader_input = UHVDB_VIRUSFILTER.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:"new_mq_plus_classify" ], tsv_gz, 1, 'tsv.gz' ] }
     UHVDB_CATHEADER(
         ch_catheader_input,
         "${params.output_dir}/${params.new_release_id}_outputs/classify/"

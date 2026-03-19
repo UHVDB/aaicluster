@@ -2,21 +2,19 @@ process VCLUST_ALL2ALL {
     tag "${meta.id}"
     label 'process_super_high'
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/bf/bfa8565537a8cc0a4699ec70019e63808279e435844e571dd796d1d53c120cc5/data"
-    storeDir "${publish_dir}/${meta.id}/"
 
     input:
     tuple val(meta) , path(fna_gz)
     path(uhvdb_unique_fna_gz)
     val(min_ani)
     val(min_af)
-    val(publish_dir)
 
     output:
     tuple val(meta), path("${meta.id}.clusters.tsv.gz")     , emit: tsv_gz
     tuple val(meta), path("${meta.id}.new_reps.fna.gz")     , emit: new_fna_gz
     tuple val(meta), path("${meta.id}.reps.fna.gz")         , emit: all_fna_gz
-    path ".command.log"                                     , emit: log
-    path ".command.sh"                                      , emit: script
+    // path ".command.log"                                     , emit: log
+    // path ".command.sh"                                      , emit: script
 
     script:
     """
@@ -33,6 +31,7 @@ process VCLUST_ALL2ALL {
         --in ${meta.id}.combined.fna.gz \\
         --out ${meta.id}.prefilter.txt \\
         --threads ${task.cpus} \\
+        --kmers-fraction 0.2 \\
         --min-ident ${min_ani}
 
     vclust \\

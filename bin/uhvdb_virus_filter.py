@@ -119,7 +119,7 @@ def main(args=None):
     
     quality_summary = (
         pl.read_csv(
-            args.quality_summary, separator='\t', ignore_errors=True,
+            args.quality_summary, separator='\t', ignore_errors=True, null_values=['NA'],
             columns=[
                 'contig_id', 'contig_length', 'proviral_length', 'viral_genes', 'host_genes', 'provirus',
                 'completeness', 'completeness_method', 'kmer_freq', 'warnings'

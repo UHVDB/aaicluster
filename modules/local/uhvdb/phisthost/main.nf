@@ -1,18 +1,18 @@
 process UHVDB_PHISTHOST {
     tag "${meta.id}"
-    label 'process_low'
+    label 'process_high'
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/95/951a421e393d27a43650e0d55d6a1ae37ad4ce9f2124b14e29fce46853b6ac5c/data"
     // Singularity: https://wave.seqera.io/view/builds/bd-a7bc37d3e43f08de_1?_gl=1*1rk09ym*_gcl_au*MTI1MzgxOTA5MC4xNzY4MjM1MzM1
-    storeDir "${params.output_dir}/${params.new_release_id}/uhvdb/phisthost/"
+    storeDir "${params.output_dir}/${params.new_release_id}_outputs/phisthost/"
 
     input:
     tuple val(meta), path(csv_gzs, stageAs: "input_files/*")
 
     output:
-    tuple val(meta), path("uhvdb.phist.tsv.gz")        , emit: phist_tsv_gz
-    tuple val(meta), path("uhvdb.phisthost.tsv.gz")    , emit: phisthost_tsv_gz
-    path ".command.log"                                 , emit: log
-    path ".command.sh"                                  , emit: script
+    tuple val(meta), path("${meta.id}_phist.tsv.gz")     , emit: phist_tsv_gz
+    tuple val(meta), path("${meta.id}_phisthost.tsv.gz") , emit: phisthost_tsv_gz
+    // path ".command.log"                             , emit: log
+    // path ".command.sh"                              , emit: script
 
     script:
     """
@@ -33,12 +33,12 @@ process UHVDB_PHISTHOST {
 
     ### Identify consensus host
     uhvdb_phisthost.py \\
-        --host_info ${projectDir}/assets/zenodo/gtdb/GTDB_Host_Info.tsv.gz \\
+        --uhbdb_dir ${params.uhbdb_dir} \\
         --phist_csv ${meta.id}.csv \\
-        --output uhvdb
+        --output ${meta.id}
 
     ### Compress
-    gzip uhvdb.phist.tsv uhvdb.phisthost.tsv
+    gzip ${meta.id}_phist.tsv ${meta.id}_phisthost.tsv
 
     ### Cleanup
     rm ${meta.id}.csv

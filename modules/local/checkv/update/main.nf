@@ -10,8 +10,8 @@ process CHECKV_UPDATE {
 
     output:
     path "checkv_db_${params.new_release_id}"   , emit: checkv_db
-    path ".command.log"                         , emit: log
-    path ".command.sh"                          , emit: script
+    // path ".command.log"                         , emit: log
+    // path ".command.sh"                          , emit: script
 
     script:
     """

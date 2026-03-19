@@ -57,7 +57,8 @@ def aai_main(input, self_score, output, min_score):
             .agg([pl.col('bitscore').max()]) # keep only one query_gene -> ref_genome hit (top scoring)
             .group_by(['query', 'reference'])
             .agg([
-                pl.col('bitscore').sum().alias('raw_score') # sum all bitscores between query -> reference
+                pl.col('bitscore').sum().alias('raw_score'), # sum all bitscores between query -> reference
+                pl.len().alias('num_genes')
             ])
             .with_columns([
                 pl.col('query').cast(pl.String).replace(self_score_dict).cast(pl.Float32).alias('self_score') # map self scores to query

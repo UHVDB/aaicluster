@@ -163,10 +163,10 @@ workflow TAXONOMY {
     // - Print non-header lines (script)
     // - Compress (script)
     //--------------------------------------------
-    ch_catheader_input = PROTEINSIMILARITY_NORMSCORE.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'normscore' ], tsv_gz, 1, 'tsv.gz' ] }
+    ch_catheader_input = PROTEINSIMILARITY_NORMSCORE.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_genomovars_ictv_normscore' ], tsv_gz, 1, 'tsv.gz' ] }
     UHVDB_CATHEADER(
         ch_catheader_input,
-        "${params.output_dir}/${params.new_release_id}/uhvdb/taxonomy"
+        "${params.output_dir}/${params.new_release_id}_outputs/taxonomy"
     )
 
     //-------------------------------------------
@@ -181,11 +181,13 @@ workflow TAXONOMY {
     // - Compress (script)
     //--------------------------------------------
     UHVDB_TAXONOMY(
-        UHVDB_CATHEADER.out.combined,
+        UHVDB_CATHEADER.out.combined.map { _meta, tsv_gz -> [ [ id:'new_genomovars_ictv_taxonomy' ], tsv_gz ] },
         classify_tsv_gz,
         ch_ictv_vmr
     )
 
     emit:
-    tsv_gz = UHVDB_TAXONOMY.out.tsv_gz
+    taxonomy_tsv_gz     = UHVDB_TAXONOMY.out.tsv_gz
+    ictv_hits_tsv_gz    = UHVDB_CATHEADER.out.combined
+
 }

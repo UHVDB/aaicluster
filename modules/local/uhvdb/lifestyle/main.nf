@@ -3,7 +3,7 @@ process UHVDB_LIFESTYLE {
     label 'process_low'
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/95/951a421e393d27a43650e0d55d6a1ae37ad4ce9f2124b14e29fce46853b6ac5c/data"
     // Singularity: https://wave.seqera.io/view/builds/bd-a7bc37d3e43f08de_1?_gl=1*1rk09ym*_gcl_au*MTI1MzgxOTA5MC4xNzY4MjM1MzM1
-    storeDir "${params.output_dir}/${params.new_release_id}/uhvdb/lifestyle/uhvdb_lifestyle"
+    storeDir "${params.output_dir}/${params.new_release_id}_outputs/lifestyle"
 
     input:
     tuple val(meta), path(bacphlip_tsv_gz)
@@ -14,9 +14,9 @@ process UHVDB_LIFESTYLE {
     tuple val(meta6), path(protein2hash_tsv_gz)
 
     output:
-    tuple val(meta), path("${meta.id}.lifestyle.tsv.gz")    , emit: tsv_gz
-    path ".command.log"                                     , emit: log
-    path ".command.sh"                                      , emit: script
+    tuple val(meta), path("${meta.id}_lifestyle.tsv.gz")    , emit: tsv_gz
+    // path ".command.log"                                     , emit: log
+    // path ".command.sh"                                      , emit: script
 
     script:
     """
@@ -28,9 +28,9 @@ process UHVDB_LIFESTYLE {
         --phold_tsv ${phold_tsv_gz} \\
         --empathi_csv ${empathi_csv_gz} \\
         --protein2hash_tsv ${protein2hash_tsv_gz} \\
-        --output ${meta.id}.lifestyle.tsv
+        --output ${meta.id}_lifestyle.tsv
 
     ### Compress
-    gzip ${meta.id}.lifestyle.tsv
+    gzip ${meta.id}_lifestyle.tsv
     """
 }

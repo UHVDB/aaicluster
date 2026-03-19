@@ -28,7 +28,7 @@ process SPACEREXTRACTOR_MAPTOTARGET {
     mv ${meta2.id}_map_results/*_vs_virus_targets_db_all_hits.tsv ${meta2.id}.spacerextractor_map.tsv
     ### Filter and get taxonomy
     uhvdb_crisprhost.py \\
-        --host_info ${projectDir}/assets/zenodo/gtdb/GTDB_Host_Info.tsv.gz \\
+        --host_info ${params.spacer_info} \\
         --se_tsv ${meta2.id}.spacerextractor_map.tsv \\
         --output ${meta2.id}
 

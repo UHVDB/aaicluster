@@ -5,6 +5,8 @@ process VCLUST_NEW2NEW {
 
     input:
     tuple val(meta) , path(fna_gz)
+    val(min_ani)
+    val(min_af)
 
     output:
     tuple val(meta), path("${meta.id}.ani.tsv.gz")          , emit: ani_gz
@@ -20,7 +22,8 @@ process VCLUST_NEW2NEW {
         --in ${fna_gz} \\
         --out ${meta.id}.prefilter.txt \\
         --threads ${task.cpus} \\
-        --min-ident 0.95
+        --kmers-fraction 0.2 \\
+        --min-ident ${min_ani} \\
 
     vclust \\
         align \\
@@ -28,8 +31,8 @@ process VCLUST_NEW2NEW {
         --out ${meta.id}.ani.tsv \\
         --filter ${meta.id}.prefilter.txt \\
         --threads ${task.cpus} \\
-        --out-ani 0.95 \\
-        --out-qcov 0.85
+        --out-ani ${min_ani} \\
+        --out-qcov ${min_af}
 
     ### Convert to gani
     csvtk cut \\

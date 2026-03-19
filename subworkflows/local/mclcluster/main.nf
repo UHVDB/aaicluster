@@ -43,9 +43,10 @@ workflow MCLCLUSTER {
     // - Run MCL (script)
     //--------------------------------------------
     MCL(
-        UHVDB_PRUNE.out.tsv_gz,
+        UHVDB_PRUNE.out.tsv_gz
     )
 
     emit:
+    tsv_gz = UHVDB_PRUNE.out.tsv_gz
     mcl_gz = MCL.out.mcl_gz
 }

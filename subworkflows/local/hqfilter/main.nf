@@ -91,7 +91,6 @@ workflow HQFILTER {
         channel.of([]),
         0.95,     // min_ani
         0.85,     // min_af
-        "${params.output_dir}/${params.new_release_id}_outputs/hqfilter/complete_viruses"
     )
 
     //-------------------------------------------
@@ -199,7 +198,7 @@ workflow HQFILTER {
     // - Combine files (script)
     //--------------------------------------------
     ch_catheader_input = 
-        CHECKV_COMPLETENESS.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'completeness_2' ], tsv_gz, 1, 'tsv.gz' ] }
+        CHECKV_COMPLETENESS.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_hqfilter' ], tsv_gz, 1, 'tsv.gz' ] }
     UHVDB_CATHEADER(
         ch_catheader_input,
         "${params.output_dir}/${params.new_release_id}_outputs/hqfilter"
@@ -214,7 +213,7 @@ workflow HQFILTER {
     // steps:
     // - Combine files (script)
     //--------------------------------------------
-    ch_catnoheader_input = UHVDB_HQFILTER.out.fna_gz.map { _meta, fna_gz -> fna_gz }.collect().map { fna_gz -> [ [ id:'hq_viruses' ], fna_gz, 'fna.gz' ] }
+    ch_catnoheader_input = UHVDB_HQFILTER.out.fna_gz.map { _meta, fna_gz -> fna_gz }.collect().map { fna_gz -> [ [ id:'new_hq_viruses' ], fna_gz, 'fna.gz' ] }
     UHVDB_CATNOHEADER(
         ch_catnoheader_input,
         "${params.output_dir}/${params.new_release_id}_outputs/hqfilter"
@@ -222,6 +221,6 @@ workflow HQFILTER {
 
     emit:
     hq_viruses_fna_gz   = UHVDB_CATNOHEADER.out.combined
-    hqfilter_tsv_gz     = UHVDB_CATHEADER.out.combined.filter { meta, _file -> meta.id == 'completeness_2' }
+    hqfilter_tsv_gz     = UHVDB_CATHEADER.out.combined.filter { meta, _file -> meta.id == 'new_hqfilter' }
 }
 

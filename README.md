@@ -36,7 +36,7 @@ For more details and further functionality, please refer to the [`USAGE.md`](/.g
 
 ## Outputs
 
-For details about the output files and reports, please refer to the [`OUTPUT.md`](/.github/OUTPUT.md) file.
+For details about the output files and reports, please refer to the [`OUTPUTS.md`](/.github/OUTPUTS.md) file.
 
 ## Future goals
 

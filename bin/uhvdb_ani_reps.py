@@ -36,9 +36,19 @@ def parse_args(args=None):
         help="Path to the UHVDB metadata TSV file from previous version of UHVDB.",
     )
     parser.add_argument(
+        "-s",
+        "--cluster_level",
+        help="The cluster level (e.g., genomovar, species).",
+    )
+    parser.add_argument(
         "-r",
         "--output_reps",
         help="Output TSV with clusters that have been assigned a representative.",
+    )
+    parser.add_argument(
+        "-e",
+        "--output_new_reps",
+        help="Output TSV with new clusters that have been assigned a representative.",
     )
     parser.add_argument(
         "-l",
@@ -80,19 +90,16 @@ def load_metadata(classify_tsv, completeness, uhvdb_metadata, clusters):
     else:
         df = pl.read_csv(classify_tsv, separator='\t', ignore_errors=True)
     
-    if 'original_id' not in df.columns:
-        df = df.with_columns(pl.col('seq_name').alias('original_id'))
-    
     mine_report = (
         # load mine report and join with uhvdb metadata
         df
             .join(
-                pl.read_csv(completeness, separator='\t', columns=['contig_id', 'aai_expected_length'], ignore_errors=True),
-                how='inner', left_on='original_id', right_on='contig_id'
+                pl.read_csv(completeness, separator='\t', columns=['uhvdb_id', 'aai_expected_length'], ignore_errors=True),
+                how='inner', on='uhvdb_id'
             )
             # retain only sequences that are in clusters
             .filter(
-                (pl.col('seq_name').is_in(clusters.keys()))
+                (pl.col('uhvdb_id').is_in(clusters.keys()))
             )
             # create cluster_id and length columns
             .with_columns([
@@ -102,7 +109,7 @@ def load_metadata(classify_tsv, completeness, uhvdb_metadata, clusters):
                     .then(pl.col('proviral_length'))
                     .alias('length').cast(pl.Float64)
             ])
-            .with_columns([pl.col('seq_name').replace_strict(clusters, default=None).alias('cluster_id')])
+            .with_columns([pl.col('uhvdb_id').replace_strict(clusters, default=None).alias('cluster_id')])
     )
 
     return mine_report
@@ -130,7 +137,7 @@ def main(args=None):
             [
                 pl.col('length').median().alias('median_length'),
                 pl.col('viral_genes').max().alias('max_viral_genes'),
-                pl.col('seq_name').len().alias('num_seqs')
+                pl.col('uhvdb_id').len().alias('num_seqs')
             ]
         )
     )
@@ -147,7 +154,7 @@ def main(args=None):
 
     cluster_reps = (
         mine_report
-            .filter(pl.col('cluster_id').is_in(singleton_clusters))['seq_name', 'cluster_id']
+            .filter(pl.col('cluster_id').is_in(singleton_clusters))['uhvdb_id', 'cluster_id']
     )
 
     # 3. assign longest DTRs as vOTU representatives (if > median length)
@@ -157,11 +164,11 @@ def main(args=None):
                 (
                     (pl.col('completeness_method').str.contains('DTR'))
                 ) &
-                (~pl.col('cluster_id').is_in(cluster_reps['cluster_id']))
+                (~pl.col('cluster_id').is_in(set(cluster_reps['cluster_id'])))
             )
-            .sort('length', descending=True)
+            .sort(['length', 'viral_genes'], descending=True)
             .group_by('cluster_id', maintain_order=True)
-            .first()['seq_name', 'cluster_id']
+            .first()['uhvdb_id', 'cluster_id']
     )
 
     cluster_reps = pl.concat([cluster_reps, dtr_cluster_reps])
@@ -170,7 +177,7 @@ def main(args=None):
     linear_cluster_reps = (
         mine_report_metrics
             .filter(
-                (~pl.col('cluster_id').is_in(cluster_reps['cluster_id'])) &
+                (~pl.col('cluster_id').is_in(set(cluster_reps['cluster_id']))) &
                 (pl.col('viral_genes') == pl.col('max_viral_genes'))
             )
             .with_columns([
@@ -181,21 +188,33 @@ def main(args=None):
             ])
             .sort(pl.col('length_diff'), descending=False)
             .group_by('cluster_id', maintain_order=True)
-            .first()['seq_name', 'cluster_id']
+            .first()['uhvdb_id', 'cluster_id']
     )
 
     cluster_reps = pl.concat([cluster_reps, linear_cluster_reps])
 
     # 5. Output vOTU representatives
-    cluster_reps[['seq_name']].write_csv(args.output_reps)
+    cluster_reps[['uhvdb_id']].write_csv(args.output_reps)
+    
+    # 5.2 Output new vOTU representatives
+    if args.uhvdb_metadata:
+        uhvdb_metadata = pl.read_csv(args.uhvdb_metadata, separator='\t', ignore_errors=True)
+        (
+        cluster_reps
+            .filter(~pl.col('uhvdb_id').is_in(set(uhvdb_metadata[f'{args.cluster_level}_rep'])))
+            [['uhvdb_id']]
+            .write_csv(args.output_new_reps, separator='\t', has_header=False)
+    )
+    else:
+        cluster_reps[['uhvdb_id']].write_csv(args.output_new_reps)
 
     # 6. Output cluster information
     (
         mine_report_metrics
-            [['seq_name', 'cluster_id', 'num_seqs', 'length', 'median_length', 'aai_expected_length', 'viral_genes', 'max_viral_genes', 'completeness_method', 'source_db']]
+            [['uhvdb_id', 'cluster_id', 'num_seqs', 'length', 'median_length', 'aai_expected_length', 'viral_genes', 'max_viral_genes', 'completeness_method', 'source_db']]
             .join(cluster_reps, on='cluster_id', how='full', suffix='_rep')
             .drop('cluster_id_rep')
-            .rename({'seq_name_rep': 'votu_rep'})
+            .rename({'uhvdb_id_rep': 'votu_rep'})
             .write_csv(args.cluster_info, separator='\t')
     )
 

@@ -46,7 +46,6 @@ include { SEQKIT_SPLIT2                 } from '../../../modules/local/seqkit/sp
 include { SEQKIT_SPLIT2 as PROTEIN_SEQKIT_SPLIT2 } from '../../../modules/local/seqkit/split2'
 include { UHVDB_CATHEADER               } from '../../../modules/local/uhvdb/catheader'
 include { UHVDB_CATNOHEADER             } from '../../../modules/local/uhvdb/catnoheader'
-include { UHVDB_GCODESPLIT              } from '../../../modules/local/uhvdb/gcodesplit/main'
 include { UHVDB_PROTEINHASH             } from '../../../modules/local/uhvdb/proteinhash'
 include { UNIREF50VIRUS                 } from '../../../modules/local/uniref50virus'
 include { VFDB_DIAMOND                  } from '../../../modules/local/vfdb/diamond'
@@ -222,12 +221,12 @@ workflow FUNCTION {
     ch_unique_input = PYRODIGALGV.out.tsv_gz
         .map { _meta, tsv_gz -> [ tsv_gz ] }
         .collect()
-        .map { tsv_gzs -> [ [ id:'pyrodigalgv' ], tsv_gzs ] }
+        .map { tsv_gzs -> [ [ id:'hq_hc_genomovars' ], tsv_gzs ] }
 
     UHVDB_PROTEINHASH(
         ch_unique_input,
         ch_uhvdb_prothash_tsv_gz.first(),
-        "${params.output_dir}/${params.new_release_id}/uhvdb/function/",
+        "${params.output_dir}/${params.new_release_id}_outputs/function/",
     )
 
     //-------------------------------------------
@@ -486,16 +485,16 @@ workflow FUNCTION {
     // - Combine files (script)
     //--------------------------------------------
     ch_catheader_input = (
-        BAKTA_PROTEINS.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'bakta' ], tsv_gz, 6, 'tsv.gz' ] }
-        // .mix(DGRSCAN.out.txt_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'dgrscan' ], tsv_gz, 1, 'tsv.gz' ] })
-        .mix(DEFENSEFINDER_RUN.out.genes_tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'defensefinder' ], tsv_gz, 1, 'tsv.gz' ] })
-        .mix(EMPATHI_EMPATHI.out.csv_gz.map { _meta, csv_gz -> csv_gz }.collect().map { csv_gz -> [ [ id:'empathi' ], csv_gz, 1, 'csv.gz' ] })
-        .mix(PHAROKKA_PROTEINS.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'pharokka' ], tsv_gz, 1, 'tsv.gz' ] })
-        .mix(PHOLD_COMPARE.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'phold' ], tsv_gz, 1, 'tsv.gz' ] })
+        BAKTA_PROTEINS.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_proteins_bakta' ], tsv_gz, 6, 'tsv.gz' ] }
+        // .mix(DGRSCAN.out.txt_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_proteins_dgrscan' ], tsv_gz, 1, 'tsv.gz' ] })
+        .mix(DEFENSEFINDER_RUN.out.genes_tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_proteins_defensefinder' ], tsv_gz, 1, 'tsv.gz' ] })
+        .mix(EMPATHI_EMPATHI.out.csv_gz.map { _meta, csv_gz -> csv_gz }.collect().map { csv_gz -> [ [ id:'new_proteins_empathi' ], csv_gz, 1, 'csv.gz' ] })
+        .mix(PHAROKKA_PROTEINS.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_proteins_pharokka' ], tsv_gz, 1, 'tsv.gz' ] })
+        .mix(PHOLD_COMPARE.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_proteins_phold' ], tsv_gz, 1, 'tsv.gz' ] })
     )
     UHVDB_CATHEADER(
         ch_catheader_input,
-        "${params.output_dir}/${params.new_release_id}/uhvdb/function"
+        "${params.output_dir}/${params.new_release_id}_outputs/function"
     )
     
 
@@ -509,31 +508,30 @@ workflow FUNCTION {
     // - Combine files (script)
     //--------------------------------------------
     ch_catnoheader_input = (
-        PYRODIGALGV.out.fna_gz.map { _meta, fna_gz -> fna_gz }.collect().map { fna_gz -> [ [ id:'pyrodigalgv' ], fna_gz, 'fna.gz' ] }
-        .mix(FOLDSEEK_EASYSEARCH.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'foldseek' ], tsv_gz, 'tsv.gz' ] })
-        .mix(INTERPROSCAN_INTERPROSCAN.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'interproscan' ], tsv_gz, 'tsv.gz' ] })
-        .mix(CARD_DIAMOND.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'card' ], tsv_gz, 'tsv.gz' ] })
-        .mix(VFDB_DIAMOND.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'vfdb' ], tsv_gz, 'tsv.gz' ] })
+        PYRODIGALGV.out.fna_gz.map { _meta, fna_gz -> fna_gz }.collect().map { fna_gz -> [ [ id:'new_proteins_pyrodigalgv' ], fna_gz, 'fna.gz' ] }
+        .mix(FOLDSEEK_EASYSEARCH.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_proteins_foldseek' ], tsv_gz, 'tsv.gz' ] })
+        .mix(INTERPROSCAN_INTERPROSCAN.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_proteins_interproscan' ], tsv_gz, 'tsv.gz' ] })
+        .mix(CARD_DIAMOND.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_proteins_card' ], tsv_gz, 'tsv.gz' ] })
+        .mix(VFDB_DIAMOND.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_proteins_vfdb' ], tsv_gz, 'tsv.gz' ] })
     )
     UHVDB_CATNOHEADER(
         ch_catnoheader_input,
-        "${params.output_dir}/${params.new_release_id}/uhvdb/function"
+        "${params.output_dir}/${params.new_release_id}_outputs/function"
     )
 
     emit:
     protein2hash_tsv_gz = UHVDB_PROTEINHASH.out.tsv_gz
     protein_faa_gz      = UHVDB_PROTEINHASH.out.faa_gz
-    protein_fna_gz      = UHVDB_CATNOHEADER.out.combined.filter { meta, fna_gz -> meta.id == 'pyrodigalgv' } // (for instrain)
-    // dgrscan_tsv_gz      = UHVDB_CATHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'dgrscan' }
-    bakta_tsv_gz        = UHVDB_CATHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'bakta' }
-    foldseek_tsv_gz     = UHVDB_CATNOHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'foldseek' }
-    interproscan_tsv_gz = UHVDB_CATNOHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'interproscan' }
-    card_tsv_gz         = UHVDB_CATNOHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'card' }
-    vfdb_tsv_gz         = UHVDB_CATNOHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'vfdb' }
-    defensefinder_tsv_gz= UHVDB_CATHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'defensefinder' }
-    pharokka_tsv_gz     = UHVDB_CATHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'pharokka' } // (for lifestyle subworkflow)
-    phold_tsv_gz        = UHVDB_CATHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'phold' } // (for lifestyle subworkflow)
-    empathi_csv_gz      = UHVDB_CATHEADER.out.combined.filter { meta, csv_gz -> meta.id == 'empathi' } // (for lifestyle subworkflow)
+    protein_fna_gz      = UHVDB_CATNOHEADER.out.combined.filter { meta, fna_gz -> meta.id == 'new_proteins_pyrodigalgv' } // (for instrain)
+    bakta_tsv_gz        = UHVDB_CATHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'new_proteins_bakta' }
+    foldseek_tsv_gz     = UHVDB_CATNOHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'new_proteins_foldseek' }
+    interproscan_tsv_gz = UHVDB_CATNOHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'new_proteins_interproscan' }
+    card_tsv_gz         = UHVDB_CATNOHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'new_proteins_card' }
+    vfdb_tsv_gz         = UHVDB_CATNOHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'new_proteins_vfdb' }
+    defensefinder_tsv_gz= UHVDB_CATHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'new_proteins_defensefinder' }
+    pharokka_tsv_gz     = UHVDB_CATHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'new_proteins_pharokka' } // (for lifestyle subworkflow)
+    phold_tsv_gz        = UHVDB_CATHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'new_proteins_phold' } // (for lifestyle subworkflow)
+    empathi_csv_gz      = UHVDB_CATHEADER.out.combined.filter { meta, csv_gz -> meta.id == 'new_proteins_empathi' } // (for lifestyle subworkflow)
 
 }
 

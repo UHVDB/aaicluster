@@ -4,11 +4,11 @@
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 include { PHIST_BUILD       } from '../../../modules/local/phist/build'
-include { PHIST_ARIA2C      } from '../../../modules/local/phist/aria2c'
+include { PHIST_UHBDB       } from '../../../modules/local/phist/uhbdb'
 include { UHVDB_PHISTHOST   } from '../../../modules/local/uhvdb/phisthost'
 include { SEQKIT_GREP       } from '../../../modules/local/seqkit/grep'
 
-workflow PHIST {
+workflow PHISTHOST {
 
     take:
     fna_gz // channel: [ [ meta ], fna.gz ]
@@ -43,18 +43,18 @@ workflow PHIST {
     // - Compress (script)
     // - Cleanup (script)
     //--------------------------------------------
-    ch_host_fastas = channel.fromPath(params.bacterial_host_urls)
-        .splitCsv(header: false, strip: true)
+    ch_subdirs = Channel
+        .fromPath("${params.uhbdb_dir}/**/*.agc", checkIfExists: true)
         .flatten()
-        .collate(20000)
+        .collate(10)
         .toList()
-        .flatMap{ file -> file.withIndex() }
+        .flatMap { files -> files.withIndex() }
         .map { file, index ->
             [ [ id: 'chunk_' + index ], file ]
         }
 
-    PHIST_ARIA2C(
-        ch_host_fastas,
+    PHIST_UHBDB(
+        ch_subdirs,
         PHIST_BUILD.out.kdb.first()
     )
 
@@ -73,28 +73,11 @@ workflow PHIST {
     // - Cleanup (script)
     //--------------------------------------------
     UHVDB_PHISTHOST(
-        PHIST_ARIA2C.out.csv_gz.map { _meta, csv_gz -> csv_gz }.collect().map { csv_gz -> [ [ id:'phisthost' ], csv_gz ] }
-    )
-
-    //-------------------------------------------
-    // MODULE: SEQKIT_GREP
-    // inputs:
-    // - [ [ meta ], uhvdb_phisthost.tsv.gz, virus.fna.gz ]
-    // - boolean: false (whether to invert-match)
-    // outputs:
-    // - [ [ meta ], virus_nophisthost.fna.gz ]
-    // steps:
-    // - Extract patterns (script)
-    // - Grep sequences (script)
-    // - Cleanup (script)
-    //--------------------------------------------
-    SEQKIT_GREP(
-        UHVDB_PHISTHOST.out.phisthost_tsv_gz.combine(fna_gz.map { _meta, fna_gz -> fna_gz }),
-        true
+        PHIST_UHBDB.out.csv_gz.map { _meta, csv_gz -> csv_gz }.collect().map { csv_gz -> [ [ id:'new_genomovars' ], csv_gz ] }
     )
 
     emit:
-    tsv_gz = UHVDB_PHISTHOST.out.phisthost_tsv_gz
-    fna_gz = SEQKIT_GREP.out.fna_gz
+    phisthost_tsv_gz    = UHVDB_PHISTHOST.out.phisthost_tsv_gz
+    phist_tsv_gz        = UHVDB_PHISTHOST.out.phist_tsv_gz
 }
 

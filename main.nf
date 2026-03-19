@@ -45,9 +45,6 @@ def rmNonMultiFastAs(ch_fastas, min) {
     return ch_nonempty_fastas
 }
 
-// MODULES
-include { UHVDB_TAXASPLIT           } from './modules/local/uhvdb/taxasplit'
-
 // SUBWORKFLOWS
 include { AAICLUSTER                } from './subworkflows/local/aaicluster'
 include { ASSEMBLE                  } from './subworkflows/local/assemble'
@@ -55,41 +52,18 @@ include { ANICLUSTER                } from './subworkflows/local/anicluster'
 include { CLASSIFY                  } from './subworkflows/local/classify'
 include { CRISPRHOST                } from './subworkflows/local/crisprhost'
 include { DATABASES                 } from './subworkflows/local/databases'
+include { DEREPLICATE               } from './subworkflows/local/dereplicate'
 include { FUNCTION                  } from './subworkflows/local/function'
 include { HCFILTER                  } from './subworkflows/local/hcfilter'
 include { HQFILTER                  } from './subworkflows/local/hqfilter'
 include { IPHOP                     } from './subworkflows/local/iphop'
 include { LIFESTYLE                 } from './subworkflows/local/lifestyle'
 include { PREPROCESS                } from './subworkflows/local/preprocess'
-include { PHIST                     } from './subworkflows/local/phist'
+include { PHISTHOST                 } from './subworkflows/local/phisthost'
 include { TAXONOMY                  } from './subworkflows/local/taxonomy'
 include { UPDATE                    } from './subworkflows/local/update'
 
-// WORKFLOWS
-// include { ANALYZE                   } from './workflows/local/analyze'
-// include { ANNOTATE                  } from './workflows/local/annotate'
-// include { COMPARE                   } from './workflows/local/compare'
-// include { MINE                      } from './workflows/local/mine'
-// include { UPDATE                    } from './workflows/local/update'
-
-//-------------------------------------------
-// PIPELINE: UHVDB
-// inputs:
-// - params.input
-// - params.fastqs
-// - params.fnas
-// - params.virus_fnas
-// outputs:
-// - params.output_dir
-// steps:
-// - load inputs (various functions)
-// - PREPROCESS_READS (subworkflow)
-// - MINE (workflow)
-// - ANNOTATE (workflow)
-// - UPDATE (workflow)
-// - ANALYZE (workflow)
-// - COMPARE (workflow)
-//-------------------------------------------
+// PIPELINE: UHVDB TOOLKIT
 workflow {
 
     main:
@@ -170,19 +144,9 @@ workflow {
     // Filter out empty fastq channels
     ch_input_fastqs = ch_input_fastqs_prefilt.filter { _meta, fastqs -> fastqs[0] }
     ch_input_sras   = ch_input_sra_prefilt.filter { _meta, sra -> sra[0] }
-
-    //-------------------------------------------
+    
     // SUBWORKFLOW: PREPROCESS
-    // inputs:
-    // - [ [ meta ], [ read1.fastq.gz, read1.fastq.gz? ] ]
-    // - [ [ meta ], acc ]
-    // outputs:
-    // - [ [ meta ], spring ]
-    // steps:
-    // - DEACON_INDEXFETCH (module)
-    // - READ_DOWNLOAD (module)
-    // - READ_PREPROCESS (module)
-    //-------------------------------------------
+    // Download and preprocess reads
     if ( params.run_assemble || params.run_referenceanalyze ) {
         PREPROCESS(
             ch_input_fastqs,
@@ -191,9 +155,7 @@ workflow {
         ch_preprocessed_spring = PREPROCESS.out.preprocessed_spring
     }
 
-    //-------------------------------------
     // Load assembly inputs (--fnas)
-    //-------------------------------------
     if ( params.fnas ) {
         ch_input_fastas = ch_input_fastas.mix(
             channel.fromPath(params.fnas)
@@ -206,17 +168,9 @@ workflow {
         )
     }
 
-    //-------------------------------------------
     // SUBWORKFLOW: ASSEMBLE
-    // inputs:
-    // - [ [ meta ], reads.spring ]
-    // outputs:
-    // - [ [ meta ], grouped.spring ]
-    // - [ [ meta ], assembly.fna.gz ]
-    // steps:
-    // - SPRING_CAT (module)
-    // - MEGAHIT (module)
-    //--------------------------------------------
+    // If --run_coassembly, combine reads within coassembly groups
+    // Then run megahit to output assemblies
     if ( params.run_assemble ) {
         ASSEMBLE(
             ch_preprocessed_spring
@@ -227,40 +181,13 @@ workflow {
         ch_assembly_fna_gz = channel.empty()
     }
 
-    //-------------------------------------------
     // SUBWORKFLOW: DATABASES
-    // outputs:
-    // - [ genomad_db ]
-    // - [ checkv_db ]
-    // steps:
-    // - GENOMAD_DOWNLOADDATABASE (module)
-    // - CHECKV_DOWNLOAD (module)
-    //-------------------------------------------
+    // Download geNomad and CheckV databases
     DATABASES()
 
-    //-------------------------------------------
     // SUBWORKFLOW: CLASSIFY
-    // inputs:
-    // - [ [ meta ], assembly.fna.gz ]
-    // outputs:
-    // - [ [ meta ], virus_mq_plus.fna.gz ]
-    // - [ [ meta ], uhvdb_virus_classify.tsv.gz ]
-    // - [ [ meta ], uhvdb_completeness.tsv.gz ]
-    // steps:
-    // - GENOMAD_DOWNLOADDATABASE (module)
-    // - ATB_GENOMAD (module)
-    // - ENA_GENOMAD (module)
-    // - NCBI_GENOMAD (module)
-    // - LOGAN_GENOMAD (module)
-    // - SPIRE_GENOMAD (module)
-    // - LOCAL_SEQKIT_SPLIT2 (module)
-    // - LOCAL_GENOMAD (module)
-    // - CHECKV (module)
-    // - VIRALVERIFY (module)
-    // - UHVDB_VIRUSCLASSIFY (module)
-    // - UHVDB_CATHEADER (module)
-    // - UHVDB_CATNOHEADER (module)
-    //--------------------------------------------
+    // Run geNomad, CheckV, and viralVerify on input assemblies
+    // Then, run UHVDB virus filter to output MQ+ viruses
     if ( params.run_classify ) {
         CLASSIFY(
             ch_input_fastas.mix(ch_assembly_fna_gz),
@@ -274,35 +201,9 @@ workflow {
         ch_classify_tsv_gz          = channel.empty()
     }
 
-    //-------------------------------------------
     // SUBWORKFLOW: HQFILTER
-    // inputs:
-    // - [ [ meta ], virus.fna.gz ]
-    // - [ [ meta ], uhvdb_classify.tsv.gz ]
-    // - [ [ meta ], uhvdb_completeness.tsv.gz ]
-    // - [ checkv_db ]
-    // outputs:
-    // - [ [ meta ], hq_virus.part_*.fna.gz ]
-    // steps:
-    // - UHVDB_COMPLETEGENOMES (module)
-    // - TRTRIMMER_COMPLETE (module)
-    // - VCLUST_ALL2ALL (module)
-    // - CHECKV_VCLUST (module)
-    // - CHECKV_UPDATE (module)
-    // - CHECKV_ENDTOEND2 (module)
-    // - UHVDB_HQFILTER (module)
-    // - TRTRIMMER_HQ (module)
-    // - SEQHASHER (module)
-    // - UHVDB_UNIQUE (module)
-    // - UNIQUE_DEREP (subworkflow)
-    // - GENOMOVAR_DEREP (subworkflow)
-    // - UHVDB_UNCERTAIN (module)
-    // - GENOMAD_DOWNLOADHALLMARKS (module)
-    // - GENOMAD_HMMSEARCH (module)
-    // - UHVDB_HCFILTER (module)
-    // - UHVDB_CATHEADER (module)
-    // - UHVDB_CATNOHEADER (module)
-    //--------------------------------------------
+    // Update CheckV with new complete viruses and re-run CheckV
+    // Then remove sequences with < 90% completeness to output HQ+ viruses
     if ( params.run_hqfilter ) {
         HQFILTER(
             ch_mq_plus_viruses_fna_gz,
@@ -316,133 +217,70 @@ workflow {
         ch_hqfilter_tsv_gz = channel.empty()
     }
 
-    //-------------------------------------------
     // SUBWORKFLOW: HCFILTER
-    // inputs:
-    // - [ [ meta ], hq_virus.part_*.fna.gz ]
-    // - [ [ meta ], uhvdb_classify.tsv.gz ]
-    // outputs:
-    // - [ [ meta ], hq_hc_virus.genomovar_reps.fna.gz ]
-    // - [ [ meta ], seqhasher.tsv.gz ]
-    // - [ [ meta ], unique.tsv.gz ]
-    // - [ [ meta ], genomovar.tsv.gz ]
-    // steps:
-    // - TRTRIMMER (module)
-    // - SEQHASHER (module)
-    // - UHVDB_UNIQUE (module)
-    // - UNIQUE_DEREP (subworkflow)
-    // - GENOMOVAR_DEREP (subworkflow)
-    // - UHVDB_UNCERTAIN (module)
-    // - GENOMAD_DOWNLOADHALLMARKS (module)
-    // - GENOMAD_HMMSEARCH (module)
-    // - UHVDB_HCFILTER (module)
-    // - UHVDB_CATHEADER (module)
-    // - UHVDB_CATNOHEADER (module)
-    //--------------------------------------------
+    // Identify uncertain HQ+ viruses with >= 3 viral hallmarks and 0 plasmid hallmarks
+    // Combine with HQ+ confident viruses
     if ( params.run_hcfilter ) {
         HCFILTER(
             ch_hq_virus_fna_gz,
             ch_classify_tsv_gz
         )
-        ch_new_hq_hc_virus_fna_gz   = HCFILTER.out.new_fna_gz
-        ch_all_hq_hc_virus_fna_gz   = HCFILTER.out.all_fna_gz
-        ch_hcfilter_tsv_gz          = HCFILTER.out.tsv_gz
-        ch_new_classify_tsv_gz      = HCFILTER.out.classify_tsv_gz
+        ch_hq_hc_viruses_fna_gz    = HCFILTER.out.hq_hc_viruses_fna_gz
     } else {
-        ch_new_hq_hc_virus_fna_gz   = ch_hq_virus_fna_gz
-        ch_all_hq_hc_virus_fna_gz   = ch_hq_virus_fna_gz
-        ch_hcfilter_tsv_gz          = channel.empty()
-        ch_new_classify_tsv_gz      = ch_classify_tsv_gz
+        ch_hq_hc_viruses_fna_gz    = ch_hq_virus_fna_gz
     }
 
-    //-------------------------------------------
+    // SUBWORKFLOW: DEREPLICATE
+    // Dereplicate HQ HC viruses with seqhasher and rename
+    // Cluster HQ HC viruses into genomovars
+    if ( params.run_dereplicate ) {
+        DEREPLICATE(
+            ch_hq_hc_viruses_fna_gz,
+            ch_classify_tsv_gz,
+            ch_hqfilter_tsv_gz,
+            HCFILTER.out.hcfilter_tsv_gz
+        )
+        ch_new_genomovars_fna_gz   = DEREPLICATE.out.genomovar_new_reps_fna_gz
+        ch_old_genomovars_fna_gz   = DEREPLICATE.out.genomovar_old_reps_fna_gz
+        ch_new_classify_tsv_gz     = DEREPLICATE.out.new_classify_tsv_gz
+    } else {
+        ch_new_genomovars_fna_gz   = ch_hq_virus_fna_gz
+        ch_old_genomovars_fna_gz   = ch_hq_virus_fna_gz
+        ch_new_classify_tsv_gz     = ch_classify_tsv_gz
+    }
+
     // SUBWORKFLOW: TAXONOMY
-    // inputs:
-    // - [ [ meta ], hq_hc_virus.genomovar_reps.fna.gz ]
-    // - [ [ meta ], uhvdb_virus_classify.tsv.gz ]
-    // outputs:
-    // - [ [ meta ], taxonomy.tsv.gz ]
-    // steps:
-    // - SEQKIT_SPLIT (module)
-    // - DIAMOND_BLASTP (module)
-    // - DIAMOND_BLASTPSELF (module)
-    // - PROTEINSIMILARITY_NORMSCORE (module)
-    // - UHVDB_CATHEADER (module)
-    //--------------------------------------------
+    // Align HQ HC genomovar reps to ICTV sequences
+    // Then, assign taxonomy based on geNomad markers and best ICTV alignment
     if ( params.run_taxonomy ) {
         TAXONOMY(
-            ch_new_hq_hc_virus_fna_gz,
+            ch_new_genomovars_fna_gz,
             ch_new_classify_tsv_gz,
             params.vmr_url
         )
-        ch_taxonomy_tsv_gz = TAXONOMY.out.tsv_gz
-    } else 
-    {
-        ch_taxonomy_tsv_gz = channel.empty()
     }
 
-    //-------------------------------------------
     // SUBWORKFLOW: PHIST
-    // inputs:
-    // - [ [ meta ], hq_hc_virus.genomovar_reps.fna.gz ]
-    // outputs:
-    // - [ [ meta ], phist.tsv.gz ]
-    // steps:
-    // - SEQKIT_SPLIT (module)
-    // - PHIST_BUILD (module)
-    // - PHIST_DATASETS (module)
-    // - UHVDB_CATHEADER (module)
-    // - PHIST_NOHITS (module)
-    //--------------------------------------------
+    // Run PHIST on HQ HC genomovar reps
     if ( params.run_phist ) {
-        PHIST(
-            ch_new_hq_hc_virus_fna_gz
+        PHISTHOST(
+            ch_new_genomovars_fna_gz
         )
-        ch_nophist_fna_gz = PHIST.out.fna_gz
-        ch_phist_tsv_gz = PHIST.out.tsv_gz
-    } else {
-        // ch_nophist_fna_gz = ch_new_hq_hc_virus_fna_gz
-        ch_phist_tsv_gz = channel.empty()
     }
 
-    //-------------------------------------------
     // SUBWORKFLOW: CRISPRHOST
-    // inputs:
-    // - [ [ meta ], hq_hc_virus.phist_nohits.fna.gz ]
-    // outputs:
-    // - [ [ meta ], crisprhost.tsv.gz ]
-    // steps:
-    // - SEQKIT_SPLIT (module)
-    // - SPACEREXTRACTOR_CREATETARGETDB (module)
-    // - SPACEREXTRACTOR_MAPTOTARGET (module)
-    // - UHVDB_CATHEADER (module)
-    //--------------------------------------------
+    // Align CRISPR spacers to HQ HC genomovar reps
     if ( params.run_crisprhost ) {
         CRISPRHOST(
-            ch_nophist_fna_gz
+            ch_new_genomovars_fna_gz
         )
-        ch_nocrisprhost_fna_gz = CRISPRHOST.out.fna_gz
-        ch_crisprhost_tsv_gz = CRISPRHOST.out.tsv_gz
-    } else {
-        // ch_nocrisprhost_fna_gz = ch_nophist_fna_gz
-        ch_crisprhost_tsv_gz = channel.empty()
     }
 
-    //-------------------------------------------
     // SUBWORKFLOW: IPHOP
-    // inputs:
-    // - [ [ meta ], hq_hc_virus.crispr_nohits.fna.gz ]
-    // outputs:
-    // - [ [ meta ], iphop.tsv.gz ]
-    // steps:
-    // - IPHOP_DOWNLOAD (module)
-    // - SEQKIT_SPLIT (module)
-    // - IPHOP_PREDICT (module)
-    // - UHVDB_CATHEADER (module)
-    //--------------------------------------------
+    // Run iPHoP on HQ HC genomovar reps w/o PHIST or CRISPR host
     if ( params.run_iphop ) {
         IPHOP(
-            ch_nocrisprhost_fna_gz
+            ch_new_genomovars_fna_gz
         )
         iphop_genus_tsv_gz = IPHOP.out.genus_tsv_gz
         iphop_genome_tsv_gz = IPHOP.out.genome_tsv_gz
@@ -451,65 +289,20 @@ workflow {
         iphop_genome_tsv_gz = channel.empty()
     }
 
-    //-------------------------------------------
     // SUBWORKFLOW: FUNCTION
-    // inputs:
-    // - [ [ meta ], hq_hc_virus.genomovar_reps.fna.gz ]
-    // outputs:
-    // - [ [ meta ], uniprot.tsv.gz ]
-    // - [ [ meta ], phrogs.tsv.gz ]
-    // - [ [ meta ], empathi.tsv.gz ]
-    // - [ [ meta ], dgrs.tsv.gz ]
-    // - [ [ meta ], amrfinder.tsv.gz ]
-    // - [ [ meta ], vfdb.tsv.gz ]
-    // - [ [ meta ], defensefinder.tsv.gz ]
-    // steps:
-    // - SEQKIT_SPLIT2 (module)
-    // - PYRODIGAL-GV (module) save FNA for instrain
-    // - UHVDB_PROTEINHASH (module)
-    // - SEQKIT_SPLIT2 (module)
-    // - BAKTA_PROTEINS (module) with --very-sensitive diamond versus UniProt50 DIAMOND
-    // - FOLDSEEK (module) only for proteins without uniprot hit
-    // - INTERPROSCAN (module) only for proteins without uniprot hit
-    // - PHAROKKA (module)
-    // - PHOLD (module) only for proteins without a phrog
-    // - EMPATHI (module)
-    // - DIAMOND_CARD (module)
-    // - DIAMOND_VFDB (module)
-    // - DEFENSEFINDER (module)
-    // - DGRSCAN (module)
-    // - UHVDB_CATHEADER (module)
-    // - UHVDB_CATNOHEADER (module)
-    //--------------------------------------------
+    // Assign HQ HC genomovar rep proteins to UniProt/InterPro IDs
+    // Assign HQ HC genomovar rep proteins to PHROGs/Empathi categories
+    // Identify ARGs, VFs, and defense systems in HQ HC genomovar reps
     if ( params.run_function ) {
         FUNCTION(
-            ch_new_hq_hc_virus_fna_gz,
+            ch_new_genomovars_fna_gz,
             ch_new_classify_tsv_gz
         )
         ch_protein2hash_tsv_gz = FUNCTION.out.protein2hash_tsv_gz
-        ch_protein_faa_gz = FUNCTION.out.protein_faa_gz
-        ch_protein_fna_gz = FUNCTION.out.protein_fna_gz
-        // ch_dgrscan_tsv_gz = FUNCTION.out.dgrscan_tsv_gz
-        ch_bakta_tsv_gz = FUNCTION.out.bakta_tsv_gz
-        ch_foldseek_tsv_gz = FUNCTION.out.foldseek_tsv_gz
-        ch_interproscan_tsv_gz = FUNCTION.out.interproscan_tsv_gz
-        ch_card_tsv_gz = FUNCTION.out.card_tsv_gz
-        ch_vfdb_tsv_gz = FUNCTION.out.vfdb_tsv_gz
-        ch_defensefinder_tsv_gz = FUNCTION.out.defensefinder_tsv_gz
         ch_pharokka_tsv_gz = FUNCTION.out.pharokka_tsv_gz
         ch_phold_tsv_gz = FUNCTION.out.phold_tsv_gz
         ch_empathi_csv_gz = FUNCTION.out.empathi_csv_gz
     } else {
-        ch_protein2hash_tsv_gz = channel.empty()
-        ch_protein_faa_gz = channel.empty()
-        ch_protein_fna_gz = channel.empty()
-        ch_dgrscan_tsv_gz = channel.empty()
-        ch_bakta_tsv_gz = channel.empty()
-        ch_foldseek_tsv_gz = channel.empty()
-        ch_interproscan_tsv_gz = channel.empty()
-        ch_card_tsv_gz = channel.empty()
-        ch_vfdb_tsv_gz = channel.empty()
-        ch_defensefinder_tsv_gz = channel.empty()
         ch_pharokka_tsv_gz = channel.empty()
         ch_phold_tsv_gz = channel.empty()
         ch_empathi_csv_gz = channel.empty()
@@ -532,47 +325,44 @@ workflow {
     //--------------------------------------------
     if ( params.run_lifestyle ) {
         LIFESTYLE(
-            ch_new_hq_hc_virus_fna_gz,
+            ch_new_genomovars_fna_gz,
             ch_new_classify_tsv_gz,
             ch_pharokka_tsv_gz,
             ch_phold_tsv_gz,
             ch_empathi_csv_gz,
             ch_protein2hash_tsv_gz
         )
-        ch_lifestyle_tsv_gz = LIFESTYLE.out.tsv_gz
-    } else {
-        ch_lifestyle_tsv_gz = channel.empty()
     }
 
-    //-------------------------------------------
-    // MODULE: UHVDB_TAXASPLIT
-    // inputs:
-    // - [ [ meta ], unique_virus.fna.gz ]
-    // - [ [ meta ], virus_summary.tsv.gz ]
-    // outputs:
-    // - [ [ meta ], unique_virus.taxa*.fna.gz ]
-    // steps:
-    // - Split fasta by taxa (script)
-    // - Cleanup (script)
-    //-------------------------------------------
-    if ( params.run_anicluster || params.run_aaicluster ) {
-        UHVDB_TAXASPLIT(
-            ch_new_hq_hc_virus_fna_gz,
-            ch_new_classify_tsv_gz
-        )
-        ch_taxa_split_fna_gz = rmNonMultiFastAs(
-            UHVDB_TAXASPLIT.out.fna_gzs
-                .map { _meta, fna_gzs -> fna_gzs }
-                .flatten()
-                .map { fna_gz ->
-                    def taxa = fna_gz.getBaseName().toString() =~ /taxa([^\.]+)\.fna/
-                    [ [ id: fna_gz.getBaseName().replace(".fna", ""), taxa: taxa[0][1] ], fna_gz ]
-                },
-                1
-        )
-    } else {
-        // ch_taxa_split_fna_gz = ch_new_hq_hc_virus_fna_gz
-    }
+    // //-------------------------------------------
+    // // MODULE: UHVDB_TAXASPLIT
+    // // inputs:
+    // // - [ [ meta ], unique_virus.fna.gz ]
+    // // - [ [ meta ], virus_summary.tsv.gz ]
+    // // outputs:
+    // // - [ [ meta ], unique_virus.taxa*.fna.gz ]
+    // // steps:
+    // // - Split fasta by taxa (script)
+    // // - Cleanup (script)
+    // //-------------------------------------------
+    // if ( params.run_anicluster || params.run_aaicluster ) {
+    //     UHVDB_TAXASPLIT(
+    //         ch_new_hq_hc_virus_fna_gz,
+    //         ch_new_classify_tsv_gz
+    //     )
+    //     ch_taxa_split_fna_gz = rmNonMultiFastAs(
+    //         UHVDB_TAXASPLIT.out.fna_gzs
+    //             .map { _meta, fna_gzs -> fna_gzs }
+    //             .flatten()
+    //             .map { fna_gz ->
+    //                 def taxa = fna_gz.getBaseName().toString() =~ /taxa([^\.]+)\.fna/
+    //                 [ [ id: fna_gz.getBaseName().replace(".fna", ""), taxa: taxa[0][1] ], fna_gz ]
+    //             },
+    //             1
+    //     )
+    // } else {
+    //     // ch_taxa_split_fna_gz = ch_new_hq_hc_virus_fna_gz
+    // }
 
     //-------------------------------------------
     // SUBWORKFLOW: ANICLUSTER
@@ -590,10 +380,16 @@ workflow {
     //--------------------------------------------
     if ( params.run_anicluster ) {
         ANICLUSTER(
-            ch_taxa_split_fna_gz,
+            ch_new_genomovars_fna_gz.map { _meta, fna_gz -> [ [ id: 'species' ], fna_gz ] },
+            channel.of([[]]), 
             ch_new_classify_tsv_gz,
-            ch_hqfilter_tsv_gz
+            DEREPLICATE.out.new_hqfilter_tsv_gz,
+            'species'
         )
+        ch_new_species_reps_fna_gz = ANICLUSTER.out.new_reps_fna_gz
+        ch_old_species_reps_fna_gz = ANICLUSTER.out.old_reps_fna_gz
+    } else {
+        ch_new_species_reps_fna_gz = ch_new_genomovars_fna_gz
     }
 
 
@@ -610,11 +406,11 @@ workflow {
     // - UHVDB_LIFESTYLE (module)
     // - UHVDB_CATHEADER (module)
     //--------------------------------------------
-    // if ( params.run_aaicluster ) {
-    //     AAICLUSTER(
-    //         ch_species_reps_fna_gz
-    //     )
-    // }
+    if ( params.run_aaicluster ) {
+        AAICLUSTER(
+            ch_new_species_reps_fna_gz
+        )
+    }
 
     //-------------------------------------------
     // SUBWORKFLOW: UPDATE
@@ -632,12 +428,49 @@ workflow {
     //--------------------------------------------
     if ( params.run_update ) {
         UPDATE(
-            CLASSIFY.out.mq_plus_viruses_fna_gz,
-            HCFILTER.out.seqhasher_tsv_gz,
-            HCFILTER.out.hq_viruses_unique_fna_gz,
-            HCFILTER.out.hq_viruses_unique_tsv_gz,
-            HCFILTER.out.hq_viruses_genomovars_fna_gz,
-            HCFILTER.out.hq_viruses_genomovars_tsv_gz,
+            DEREPLICATE.out.seqhasher_tsv_gz,
+            DEREPLICATE.out.mapping_tsv_gz,
+            DEREPLICATE.out.all_unique_fna_gz,
+            DEREPLICATE.out.new_classify_tsv_gz,
+            DEREPLICATE.out.new_hqfilter_tsv_gz,
+            DEREPLICATE.out.new_hcfilter_tsv_gz,
+            DEREPLICATE.out.genomovars_gani_tsv_gz,
+            DEREPLICATE.out.genomovars_info_tsv_gz,
+            DEREPLICATE.out.genomovar_new_reps_fna_gz,
+            DEREPLICATE.out.genomovar_old_reps_fna_gz,
+            ANICLUSTER.out.gani_tsv_gz,
+            ANICLUSTER.out.cluster_info_tsv_gz,
+            ANICLUSTER.out.new_reps_fna_gz,
+            ANICLUSTER.out.old_reps_fna_gz,
+            TAXONOMY.out.ictv_hits_tsv_gz,
+            TAXONOMY.out.taxonomy_tsv_gz,
+            PHISTHOST.out.phist_tsv_gz,
+            PHISTHOST.out.phisthost_tsv_gz,
+            CRISPRHOST.out.crispr_tsv_gz,
+            CRISPRHOST.out.crisprhost_tsv_gz,
+            FUNCTION.out.protein2hash_tsv_gz,
+            FUNCTION.out.protein_faa_gz,
+            FUNCTION.out.bakta_tsv_gz,
+            FUNCTION.out.foldseek_tsv_gz,
+            FUNCTION.out.interproscan_tsv_gz,
+            FUNCTION.out.card_tsv_gz,
+            FUNCTION.out.vfdb_tsv_gz,
+            FUNCTION.out.defensefinder_tsv_gz,
+            FUNCTION.out.pharokka_tsv_gz,
+            FUNCTION.out.phold_tsv_gz,
+            FUNCTION.out.empathi_csv_gz,
+            LIFESTYLE.out.lifestyle_tsv_gz,
+            AAICLUSTER.out.gani_tsv_gz,
+            AAICLUSTER.out.aaicluster_tsv_gz
+            // HCFILTER.out.seqhasher_tsv_gz,
+            // HCFILTER.out.all_unique_fna_gz,
+            // HCFILTER.out.hq_viruses_genomovars_tsv_gz,
+            // HCFILTER.out.new_classify_tsv_gz,
+            // HCFILTER.out.genomovar_new_reps_fna_gz,
+            // HCFILTER.out.genomovar_old_reps_fna_gz,
+            // ANICLUSTER.out.cluster_info_tsv_gz,
+            // ANICLUSTER.out.new_fna_gz,
+            // ANICLUSTER.out.updated_graph_tsv_gz,
         )
     }
 

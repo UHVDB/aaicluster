@@ -82,32 +82,15 @@ workflow CRISPRHOST {
     // steps:
     // - Combine files (script)
     //--------------------------------------------
-    ch_catheader_input = SPACEREXTRACTOR_MAPTOTARGET.out.se_tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'spacerextractor' ], tsv_gz, 1, 'tsv.gz' ] }
-        .mix(SPACEREXTRACTOR_MAPTOTARGET.out.crisprhost_tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'crisprhost' ], tsv_gz, 1, 'tsv.gz' ] })
+    ch_catheader_input = SPACEREXTRACTOR_MAPTOTARGET.out.se_tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_genomovars_crispr' ], tsv_gz, 1, 'tsv.gz' ] }
+        .mix(SPACEREXTRACTOR_MAPTOTARGET.out.crisprhost_tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_genomovars_crisprhost' ], tsv_gz, 1, 'tsv.gz' ] })
     UHVDB_CATHEADER(
         ch_catheader_input,
-        "${params.output_dir}/${params.new_release_id}/uhvdb/crisprhost/"
-    )
-
-    //-------------------------------------------
-    // MODULE: SEQKIT_GREP
-    // inputs:
-    // - [ [ meta ], uhvdb_classify.tsv.gz, virus.fna.gz ]
-    // - boolean: false (whether to invert-match)
-    // outputs:
-    // - [ [ meta ], virus_crisprhost.fna.gz ]
-    // steps:
-    // - Extract patterns (script)
-    // - Grep sequences (script)
-    // - Cleanup (script)
-    //--------------------------------------------
-    SEQKIT_GREP(
-        UHVDB_CATHEADER.out.combined.combine(fna_gz.map { _meta, fna_gz -> fna_gz }),
-        true
+        "${params.output_dir}/${params.new_release_id}_outputs/crisprhost"
     )
 
     emit:
-    tsv_gz = UHVDB_CATHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'crisprhost' }
-    fna_gz = SEQKIT_GREP.out.fna_gz
-}
+    crispr_tsv_gz       = UHVDB_CATHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'new_genomovars_crispr' }
+    crisprhost_tsv_gz   = UHVDB_CATHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'new_genomovars_crisprhost' }
 
+}

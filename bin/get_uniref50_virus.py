@@ -49,6 +49,7 @@ def main(fasta_url, output_fasta):
         for line in lines:
             if line.startswith('>'):
                 accession = line[1:].split()[0]
+                accession = accession.replace('UniRef50_', 'UniRef30_')
                 # format header for Bakta
                 rep = line.split('RepID=')[1].split()[0]
                 name = line.split(' n=')[0].split(maxsplit=1)[1]

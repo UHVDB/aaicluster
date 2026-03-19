@@ -2,25 +2,28 @@ process UHVDB_ANIREPS {
     tag "${meta.id}"
     label 'process_low'
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/2e/2ef3ddfbf985e3fbe66d26b28c420d94a9e6055c07b54834129389fa6adf5321/data"
-    storeDir "${params.output_dir}/${params.new_release_id}_outputs/anicluster/"
+    storeDir "${publish_dir}/"
 
     input:
-    tuple val(meta), path(ref_fna_gz, stageAs: "ref.fna.gz"), path(query_fna_gz), path(tsv_gz), path(completeness_tsv_gz), path(mcl_gz), path(uhvdb_metadata_tsv_gz)
+    tuple val(meta), path(new_fna_gz, stageAs: "new.fna.gz"), path(uhvdb_fna_gz), path(tsv_gz), path(completeness_tsv_gz), path(mcl_gz), path(uhvdb_metadata_tsv_gz)
+    val(publish_dir)
+    val(cluster_level)
 
     output:
-    tuple val(meta), path("${meta.id}.ani_reps_info.tsv.gz"), emit: tsv_gz
-    tuple val(meta), path("${meta.id}.ani_reps.fna.gz")     , emit: fna_gz
+    tuple val(meta), path("${meta.id}_info.tsv.gz")     , emit: tsv_gz
+    tuple val(meta), path("new_${meta.id}_reps.fna.gz") , emit: new_fna_gz
+    tuple val(meta), path("old_${meta.id}_reps.fna.gz") , emit: old_fna_gz  , optional: true
     // path ".command.log"                                     , emit: log
     // path ".command.sh"                                      , emit: script
 
     script:
-    def use_ref = ref_fna_gz.size() > 0 ? "true" : "false"
+    def use_uhvdb = uhvdb_fna_gz.size() > 0 ? "true" : "false"
     def uhvdb_metadata = uhvdb_metadata_tsv_gz.size() > 0 ? "--uhvdb_metadata ${uhvdb_metadata_tsv_gz}" : ""
     """
     ### Extract all IDs
-    zgrep "^>" ${query_fna_gz} | sed 's/>//g; s/\s.*//' > ${meta.id}.all_ids.txt
-    if [ ${use_ref} == "true" ]; then
-        zgrep "^>" ${ref_fna_gz} | sed 's/>//g; s/\s.*//' >> ${meta.id}.all_ids.txt
+    zgrep "^>" ${new_fna_gz} | sed 's/>//g; s/\s.*//' > ${meta.id}.all_ids.txt
+    if [ ${use_uhvdb} == "true" ]; then
+        zgrep "^>" ${uhvdb_fna_gz} | sed 's/>//g; s/\s.*//' >> ${meta.id}.all_ids.txt
     fi
 
     ### Identify ANI reps
@@ -30,25 +33,33 @@ process UHVDB_ANIREPS {
         --tsv ${tsv_gz} \\
         --completeness ${completeness_tsv_gz} \\
         ${uhvdb_metadata} \\
-        --output_reps ${meta.id}.ani_reps.tsv \\
-        --cluster_info ${meta.id}.ani_reps_info.tsv
+        --cluster_level ${cluster_level} \\
+        --output_reps ${meta.id}_reps.tsv \\
+        --output_new_reps new_${meta.id}_reps.tsv \\
+        --cluster_info ${meta.id}_info.tsv
 
     ### Extract rep sequences
-    if [ ${use_ref} == "true" ]; then
-        fna_arg="${query_fna_gz} ${ref_fna_gz}"
+    if [ ${use_uhvdb} == "true" ]; then
+        fasta_arg="${uhvdb_fna_gz}"
+        seqkit grep \\
+            ${uhvdb_fna_gz} \\
+            --pattern-file ${meta.id}_reps.tsv \\
+            --threads ${task.cpus} \\
+            --out-file old_${meta.id}_reps.fna.gz
     else
-        fna_arg="${query_fna_gz}"
+        fasta_arg="${new_fna_gz}"
     fi
-    seqkit grep \\
-        \${fna_arg} \\
-        --pattern-file ${meta.id}.ani_reps.tsv \\
-        --threads ${task.cpus} \\
-        --out-file ${meta.id}.ani_reps.fna.gz
 
+    seqkit grep \\
+        \$fasta_arg \\
+        --pattern-file new_${meta.id}_reps.tsv \\
+        --threads ${task.cpus} \\
+        --out-file new_${meta.id}_reps.fna.gz
+        
     ### Compress
-    gzip ${meta.id}.ani_reps_info.tsv
+    gzip ${meta.id}_info.tsv
 
     ### Cleanup
-    rm ${meta.id}.ani_reps.tsv
+    rm ${meta.id}_reps.tsv
     """
 }

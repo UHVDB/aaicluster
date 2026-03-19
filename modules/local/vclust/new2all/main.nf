@@ -5,9 +5,11 @@ process VCLUST_NEW2ALL {
 
     input:
     tuple val(meta) , path(query), path(ref)
+    val(min_ani)
+    val(min_af)
 
     output:
-    tuple val(meta), path("${meta.id}.ani.tsv.gz")          , emit: ani_gz
+    tuple val(meta), path("${meta.id}.ani.tsv.gz")          , emit: ani_tsv_gz
     tuple val(meta), path("${meta.id}.gani_new2all.tsv.gz") , emit: gani_gz
     path ".command.log"                                     , emit: log
     path ".command.sh"                                      , emit: script
@@ -33,7 +35,7 @@ process VCLUST_NEW2ALL {
         new2all \\
         -sparse \\
         -min num-kmers:20 \\
-        -min ani-shorter:0.95 \\
+        -min ani-shorter:${min_ani} \\
         -t ${task.cpus} \\
         -multisample-fasta \\
         ref.kdb \\
@@ -45,7 +47,7 @@ process VCLUST_NEW2ALL {
         distance \\
         ani-shorter \\
         -sparse \\
-        -min 0.95 \\
+        -min ${min_ani} \\
         -t ${task.cpus} \\
         query_v_ref.csv \\
         query_v_ref.dist.csv
@@ -63,9 +65,9 @@ process VCLUST_NEW2ALL {
         -t ${task.cpus} \\
         --multisample-fasta true \\
         --out-type tsv \\
-        --out-filter ani 0.95 \\
-        --out-filter qcov 0.85 \\
-        --flt-kmerdb ${meta.id}.vclust_prefilter.txt 0.95
+        --out-filter ani ${min_ani} \\
+        --out-filter qcov ${min_af} \\
+        --flt-kmerdb ${meta.id}.vclust_prefilter.txt ${min_ani}
 
     gzip ${meta.id}.ani.tsv
 

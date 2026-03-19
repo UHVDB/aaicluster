@@ -65,7 +65,7 @@ def main(args=None):
             protein = strip_split[0]
             genome = protein.rsplit('_', 1)[0]
             target = strip_split[2]
-            results.append({'genome': genome, 'protein': protein, 'hallmark': target, 'evalue': float(strip_split[4])})
+            results.append({'contig_id': genome, 'protein': protein, 'hallmark': target, 'evalue': float(strip_split[4])})
     tbl.close()
 
     ### summarize hallmarks per uncertain genome
@@ -78,7 +78,7 @@ def main(args=None):
             .sort('evalue', descending=False)
             .group_by('protein')
             .first()
-            .group_by(['genome'])
+            .group_by(['contig_id'])
             .agg([pl.col('virus_hallmarks').sum().alias('virus_hallmarks'), pl.col('plasmid_hallmarks').sum().alias('plasmid_hallmarks')])
     )
 
@@ -90,7 +90,7 @@ def main(args=None):
                 (pl.col('virus_hallmarks') >= 3) &
                 (pl.col('plasmid_hallmarks') == 0)
             )
-            [['genome']]
+            [['contig_id']]
             .write_csv(args.ids, separator='\t', include_header=False)
     )
 

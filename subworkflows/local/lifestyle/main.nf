@@ -68,10 +68,10 @@ workflow LIFESTYLE {
     // - Print non-header lines (script)
     // - Compress (script)
     //--------------------------------------------
-    ch_catheader_input = BACPHLIP.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'bacphlip' ], tsv_gz, 1, 'tsv.gz' ] }
+    ch_catheader_input = BACPHLIP.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_genomovars_bacphlip' ], tsv_gz, 1, 'tsv.gz' ] }
     UHVDB_CATHEADER(
         ch_catheader_input,
-        "${params.output_dir}/${params.new_release_id}/uhvdb/lifestyle"
+        "${params.output_dir}/${params.new_release_id}_outputs/lifestyle"
     )
 
     //-------------------------------------------
@@ -89,7 +89,7 @@ workflow LIFESTYLE {
     // - Compress (script)
     //--------------------------------------------
     UHVDB_LIFESTYLE(
-        UHVDB_CATHEADER.out.combined,
+        UHVDB_CATHEADER.out.combined.map { _meta, tsv_gz -> [ [ id:'new_genomovars' ], tsv_gz ] },
         classify_tsv_gz,
         pharokka_tsv_gz,
         phold_tsv_gz,
@@ -98,6 +98,6 @@ workflow LIFESTYLE {
     )
 
     emit:
-    tsv_gz = UHVDB_LIFESTYLE.out.tsv_gz
+    lifestyle_tsv_gz = UHVDB_LIFESTYLE.out.tsv_gz
 }
 

@@ -3,50 +3,41 @@
     IMPORT PLUGINS/FUNCTIONS/MODULES/SUBWORKFLOWS/WORKFLOWS
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
-// FUNCTIONS
-def rmNonMultiFastAs(ch_fastas, min) {
-    def ch_nonempty_fastas = ch_fastas
-        .filter { _meta, fasta ->
-            try {
-                file(fasta).countFasta( limit: min ) > (min - 1)
-            } catch (java.util.zip.ZipException e) {
-                log.debug "[rmNonMultiFastAs]: ${fasta} is not in GZIP format, this is likely because it was cleaned with --remove_intermediate_files"
-                true
-            } catch (EOFException) {
-                log.debug "[rmNonMultiFastAs]: ${fasta} has an EOFException, this is likely an empty gzipped file."
-                false
-            }
-        }
-    return ch_nonempty_fastas
-}
-
 // MODULES
 include { MCL                           } from '../../../modules/local/mcl'
 include { UHVDB_ANIREPS                 } from '../../../modules/local/uhvdb/anireps'
+include { UHVDB_CATNOHEADER             } from '../../../modules/local/uhvdb/catnoheader'
+include { UHVDB_REPGRAPH                } from '../../../modules/local/uhvdb/repsgraph'
 include { VCLUST_NEW2ALL                } from '../../../modules/local/vclust/new2all'
 include { VCLUST_NEW2NEW                } from '../../../modules/local/vclust/new2new'
-
 
 workflow ANICLUSTER {
 
     take:
-    virus_fna_gz        // channel: [ [ meta ], virus.fna.gz ]
+    new_reps_fna_gz        // channel: [ [ meta ], virus.fna.gz ]
+    old_reps_fna_gz        // channel: [ [ meta ], virus.fna.gz ]
     virus_tsv_gz        // channel: [ [ meta ], virus.tsv.gz ]
     completeness_tsv_gz // channel: [ [ meta ], virus_completeness.tsv.gz ]
+    cluster_level       // channel: [ cluster_level ]
 
     main:
 
-    if ( file("${params.uhvdb_dir}/*_genomovar_reps.fna.gz").size() > 0 ) {
-        ch_ref_fna_gz = channel.fromPath("${params.uhvdb_dir}/*_genomovar_reps.fna.gz")
-            .map { fna_gz -> taxa = fna_gz.getBaseName().split('_genomovar_reps')[0]; [ [ id: "${taxa}_genomovar_reps", taxa: taxa ], fna_gz ] }
-        ch_uhvdb_species_graph = channel.fromPath("${params.uhvdb_dir}/*_species_graph.tsv.gz")
-            .map { graph_gz -> taxa = graph_gz.getBaseName().split('_species_graph')[0]; [ [ id: "${taxa}_species_graph", taxa: taxa ], graph_gz ] }
-        ch_uhvdb_metadata_tsv_gz = channel.fromPath("${params.uhvdb_dir}/*_metadata.tsv.gz")
-            .map { tsv_gz -> [ tsv_gz ] }
+    if ( "${cluster_level}" == "genomovars" ) {
+        min_ani = 0.995
+        min_af = 1.0
+        reps = "seqhash"
+    } else if ( "${cluster_level}" == "species" ) {
+        min_ani = 0.95
+        min_af = 0.85
+        reps = "genomovar"
+    }
+
+    if ( file("${params.uhvdb_dir}/${cluster_level}_graph.tsv.gz").exists() ) {
+        ch_uhvdb_graph = channel.fromPath("${params.uhvdb_dir}/${cluster_level}_graph.tsv.gz")
+        ch_uhvdb_metadata_tsv_gz = channel.fromPath("${params.uhvdb_dir}/metadata.tsv.gz")
     } else {
-        ch_ref_fna_gz = channel.of([])
-        ch_uhvdb_species_graph = channel.empty()
-        ch_uhvdb_metadata_tsv_gz = channel.of([])
+        ch_uhvdb_graph = channel.of([[]])
+        ch_uhvdb_metadata_tsv_gz = channel.of([[]])
     }
 
     //-------------------------------------------
@@ -63,11 +54,16 @@ workflow ANICLUSTER {
     // - Extract gANIs (script)
     // - Cleanup (script)
     //--------------------------------------------
-    if ( file("${params.uhvdb_dir}/*_genomovar_reps.fna.gz").size() > 0 ) {
+    if ( file("${params.uhvdb_dir}/${cluster_level}_graph.tsv.gz").exists() ) {
         VCLUST_NEW2ALL(
-            virus_fna_gz.map { meta, fna_gz -> [ meta.taxa, meta, fna_gz ] }
-                .combine(ch_ref_fna_gz.map { meta, fna_gz -> [ meta.taxa, fna_gz ] }, by:0)
-                .map { _meta_taxa, meta, fna_gz, ref_fna_gz -> [ meta, fna_gz, ref_fna_gz ] }
+            new_reps_fna_gz.combine(old_reps_fna_gz.map { meta, fna_gz -> fna_gz }),
+            min_ani,
+            min_af
+        )
+
+        UHVDB_REPGRAPH(
+            new_reps_fna_gz.combine(old_reps_fna_gz.map { meta, fna_gz -> fna_gz }),
+            ch_uhvdb_graph
         )
     }
 
@@ -84,7 +80,9 @@ workflow ANICLUSTER {
     // - Cleanup (script)
     //--------------------------------------------
     VCLUST_NEW2NEW(
-        rmNonMultiFastAs(virus_fna_gz, 2)
+        new_reps_fna_gz,
+        min_ani,
+        min_af
     )
 
     //-------------------------------------------
@@ -98,18 +96,20 @@ workflow ANICLUSTER {
     // - Compress (script)
     // - Cleanup (script)
     //--------------------------------------------
-    if ( file("${params.uhvdb_dir}/*_genomovar_reps.fna.gz").size() > 0 ) {
-        ch_mcl_input = VCLUST_NEW2NEW.out.gani_gz.map { meta, gani_gz -> [ meta.taxa, meta, gani_gz ] }
-            .combine( VCLUST_NEW2ALL.out.gani_gz.map { meta, gani_gz -> [ meta.taxa, gani_gz ] }, by:0)
-            .combine(ch_uhvdb_species_graph.map { meta, gani_gz -> [ meta.taxa, gani_gz ] }, by:0)
-            .map{ _meta_taxa, meta, new2all, new2new, uhvdb -> [ meta, new2all, new2new, uhvdb ] }
+    if ( file("${params.uhvdb_dir}/${cluster_level}_graph.tsv.gz").exists() ) {
+        ch_mcl_input = VCLUST_NEW2NEW.out.gani_gz
+            .combine( UHVDB_REPGRAPH.out.gani_gz.map { _meta, gani_gz -> [ gani_gz ] } )
     } else {
         ch_mcl_input = VCLUST_NEW2NEW.out.gani_gz
-            .map { meta, gani_gz -> [ meta, gani_gz ] }
     }
 
+    UHVDB_CATNOHEADER(
+        ch_mcl_input.map { _meta, tsv_gz -> [ [ id:'hq_hc_' + cluster_level + '_gani' ], tsv_gz, 'tsv.gz' ] },
+        "${params.output_dir}/${params.new_release_id}_outputs/${cluster_level}_cluster/"
+    )
+
     MCL(
-        ch_mcl_input
+        UHVDB_CATNOHEADER.out.combined.map { _meta, gani_gz -> [ [ id:'hq_hc_' + cluster_level ], gani_gz ] }
     )
 
     //-------------------------------------------
@@ -125,31 +125,33 @@ workflow ANICLUSTER {
     // - Compress (script)
     // - Cleanup (script)
     //--------------------------------------------   
-    if ( file("${params.uhvdb_dir}/*_genomovar_reps.fna.gz").size() > 0 ) {
+    if ( file("${params.uhvdb_dir}/${cluster_level}_graph.tsv.gz").exists() ) {
         UHVDB_ANIREPS(
-            virus_fna_gz.map { meta, fna_gz -> [ meta, fna_gz ] }
-                .combine(ch_ref_fna_gz.map { meta, fna_gz -> [ meta.id, fna_gz ] }, by:0)
+            new_reps_fna_gz.map { meta, fna_gz -> [ meta, fna_gz ] }
+                .combine(old_reps_fna_gz.map { meta, fna_gz -> [ meta, fna_gz ] })
                 .combine(virus_tsv_gz.map { _meta, tsv_gz -> tsv_gz })
                 .combine(completeness_tsv_gz.map { _meta, completeness_tsv_gz -> completeness_tsv_gz })
-                .combine(MCL.out.mcl_gz.map { meta, fna_gz -> [ meta.id, fna_gz ] }, by:0)
-                .combine(ch_uhvdb_metadata_tsv_gz)
-                .map { _meta_id, meta, fna_gz, ref_fna_gz, tsv_gz, completeness_tsv_gz, mcl_gz, uhvdb_metadata_tsv_gz ->
-                    [ meta, fna_gz, ref_fna_gz, tsv_gz, completeness_tsv_gz, mcl_gz, uhvdb_metadata_tsv_gz ] 
-                }
+                .combine(MCL.out.mcl_gz.map { _meta, mcl_gz -> mcl_gz })
+                .combine(ch_uhvdb_metadata_tsv_gz),
+            "${params.output_dir}/${params.new_release_id}_outputs/${cluster_level}_cluster/",
+            "${cluster_level}"
         )
     } else {
         UHVDB_ANIREPS(
-            virus_fna_gz
+            new_reps_fna_gz
+                .combine(old_reps_fna_gz)
                 .combine(virus_tsv_gz.map { _meta, tsv_gz -> tsv_gz })
                 .combine(completeness_tsv_gz.map { _meta, completeness_tsv_gz -> completeness_tsv_gz })
-                .combine(MCL.out.mcl_gz, by:0)
-                .map { meta, fna_gz, classify_tsv_gz, completeness_tsv_gz, mcl_gz ->
-                    [ meta, fna_gz, [], classify_tsv_gz, completeness_tsv_gz, mcl_gz, []] 
-                }
+                .combine(MCL.out.mcl_gz.map { _meta, mcl_gz -> mcl_gz })
+                .combine(ch_uhvdb_metadata_tsv_gz),
+            "${params.output_dir}/${params.new_release_id}_outputs/${cluster_level}_cluster/",
+            "${cluster_level}"
         )
     }
 
     emit:
-    tsv_gz = UHVDB_ANIREPS.out.tsv_gz
-    fna_gz = UHVDB_ANIREPS.out.fna_gz
+    gani_tsv_gz         = UHVDB_CATNOHEADER.out.combined
+    cluster_info_tsv_gz = UHVDB_ANIREPS.out.tsv_gz
+    new_reps_fna_gz     = UHVDB_ANIREPS.out.new_fna_gz
+    old_reps_fna_gz     = UHVDB_ANIREPS.out.old_fna_gz
 }
