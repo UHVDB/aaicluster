@@ -7,8 +7,6 @@ process GENOMAD_DOWNLOADDATABASE {
 
     output:
     path "genomad_db/"      , emit: genomad_db
-    path(".command.log")    , emit: log
-    path(".command.sh")     , emit: script
 
     script:
     """

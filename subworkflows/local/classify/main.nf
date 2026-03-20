@@ -9,10 +9,10 @@ def rmEmptyFastAs(ch_fastas) {
         .filter { _meta, fasta ->
             try {
                 file(fasta).countFasta( limit: 1 ) > 0
-            } catch (java.util.zip.ZipException e) {
+            } catch (java.util.zip.ZipException _e) {
                 log.debug "[rmEmptyFastAs]: ${fasta} is not in GZIP format, this is likely because it was cleaned with --remove_intermediate_files"
                 true
-            } catch (EOFException) {
+            } catch (_EOFException) {
                 log.debug "[rmEmptyFastAs]: ${fasta} has an EOFException, this is likely an empty gzipped file."
             }
         }
@@ -48,46 +48,26 @@ workflow CLASSIFY {
 
     main:
 
+    // Create channel for DTR sequences file (sequences that had DTRs which were trimmed)
     if ( file("${params.dtr_sequences_file}").exists() ) {
         ch_dtr_sequences = channel.fromPath("${params.dtr_sequences_file}")
     } else {
         ch_dtr_sequences = channel.of([]) 
     }
 
-    //-------------------------------------------
-    // MODULE: VIRALVERIFY_DOWNLOAD
-    // outputs:
-    // - [ [ meta ], "viralverify_db.hmm" ]
-    // steps:
-    // - Download database (script)
-    // - Decompress (script)
-    //--------------------------------------------
+    //
+    // MODULE: Download and store viralverify's database
+    //
     VIRALVERIFY_DOWNLOAD()
 
-
-    // Initialize output channels
+    // Create channels for combining all geNomad results
     def ch_virus_summaries_tsv_gz = channel.empty()
-    def ch_genomad_genes_tsv_gz = channel.empty()
     def ch_virus_fna_gz = channel.empty()
+    def ch_genomad_genes_tsv_gz = channel.empty()
 
-    //-------------------------------------------
-    // MODULE: ATB_GENOMAD
-    // inputs:
-    // - [ [ meta ], [ atb_url.fna.gz ... ] ]
-    // - [ genomad_db ]
-    // outputs:
-    // - [ [ meta ], virus.fna.gz ]
-    // - [ [ meta ], virus_summary.tsv.gz ]
-    // - [ [ meta ], virus_genes.tsv.gz ]
-    // steps:
-    // - Create arrays (script)
-    // - Download assemblies (script)
-    // - Remove short contigs (script)
-    // - Run geNomad (script)
-    // - Save virus outputs (script)
-    // - Remove LQ (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Download ATB assemblies, run geNomad, and filter
+    //
     def ch_atb_assembly_batches = fna_gz.filter { meta, _fasta -> meta.source_db == 'ATB' }
         .map { meta, fasta -> [ meta.id, fasta ] }
         .collate(params.url_split_size * 10)
@@ -104,24 +84,9 @@ workflow CLASSIFY {
     ch_virus_fna_gz             = ch_virus_fna_gz.mix(ATB_GENOMAD.out.fna_gz)
     ch_genomad_genes_tsv_gz     = ch_genomad_genes_tsv_gz.mix(ATB_GENOMAD.out.genes_tsv_gz)
 
-    //-------------------------------------------
-    // MODULE: ENA_GENOMAD
-    // inputs:
-    // - [ [ meta ], [ ena_url.fna.gz ... ] ]
-    // - [ genomad_db ]
-    // outputs:
-    // - [ [ meta ], virus.fna.gz ]
-    // - [ [ meta ], virus_summary.tsv.gz ]
-    // - [ [ meta ], virus_genes.tsv.gz ]
-    // steps:
-    // - Create arrays (script)
-    // - Download assemblies (script)
-    // - Remove short contigs (script)
-    // - Run geNomad (script)
-    // - Save virus outputs (script)
-    // - Remove LQ (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Download ENA assemblies, run geNomad, and filter
+    //
     def ch_ena_urls = fna_gz.filter { meta, _fasta -> meta.source_db == 'ENA' }
         .map { meta, fasta -> [ meta.id, fasta ] }
         .collate(params.url_split_size)
@@ -138,24 +103,9 @@ workflow CLASSIFY {
     ch_virus_fna_gz             = ch_virus_fna_gz.mix(ENA_GENOMAD.out.fna_gz)
     ch_genomad_genes_tsv_gz     = ch_genomad_genes_tsv_gz.mix(ENA_GENOMAD.out.genes_tsv_gz)
 
-    //-------------------------------------------
-    // MODULE: NCBI_GENOMAD
-    // inputs:
-    // - [ [ meta ], [ ncbi_url.fna.gz ... ] ]
-    // - [ genomad_db ]
-    // outputs:
-    // - [ [ meta ], virus.fna.gz ]
-    // - [ [ meta ], virus_summary.tsv.gz ]
-    // - [ [ meta ], virus_genes.tsv.gz ]
-    // steps:
-    // - Create arrays (script)
-    // - Download assemblies (script)
-    // - Remove short contigs (script)
-    // - Run geNomad (script)
-    // - Save virus outputs (script)
-    // - Remove LQ (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Download NCBI Virus assemblies, run geNomad, and filter
+    //
     def ch_ncbi_virus_urls = fna_gz.filter { meta, _fasta -> meta.source_db == 'NCBI_VIRUS' }
         .map { meta, fasta -> [ meta.id, fasta ] }
         .collate(params.url_split_size * 10)
@@ -173,17 +123,9 @@ workflow CLASSIFY {
     ch_genomad_genes_tsv_gz     = ch_genomad_genes_tsv_gz.mix(NCBI_GENOMAD.out.genes_tsv_gz)
 
 
-    //-------------------------------------------
-    // MODULE: LOCAL_SEQKIT_SPLIT2
-    // inputs:
-    // - [ [ meta ], [ local.fna.gz ... ] ]
-    // outputs:
-    // - [ [ meta ], [ *.fna.gz ... ]
-    // steps:
-    // - Remove short contigs (script)
-    // - Split contigs (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Split local virus databases into batches
+    //
     def ch_local_fastas = fna_gz
         .filter { meta, _fasta ->
             (
@@ -205,28 +147,16 @@ workflow CLASSIFY {
     )
 
     ch_split_fastas = SEQKIT_SEQSPLIT2.out.fastas_gz
-        .filter { meta, files -> files.size() > 0 }
+        .filter { _meta, files -> files.size() > 0 }
         .map { _meta, file -> file }
         .flatten()
         .map { file ->
             [ [ id: file.getBaseName().replace(".fasta", "") ], file ]
         }
 
-    //-------------------------------------------
-    // MODULE: LOCAL_GENOMAD
-    // inputs:
-    // - [ [ meta ], [ local.fna.gz ] ]
-    // - [ genomad_db ]
-    // outputs:
-    // - [ [ meta ], virus.fna.gz ]
-    // - [ [ meta ], virus_summary.tsv.gz ]
-    // - [ [ meta ], virus_genes.tsv.gz ]
-    // steps:
-    // - Run geNomad (script)
-    // - Save virus outputs (script)
-    // - Remove LQ (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Run geNomad on split local fastas, and filter
+    //
     LOCAL_GENOMAD(
         ch_split_fastas,
         genomad_db
@@ -235,23 +165,9 @@ workflow CLASSIFY {
     ch_virus_fna_gz             = ch_virus_fna_gz.mix(LOCAL_GENOMAD.out.fna_gz)
     ch_genomad_genes_tsv_gz     = ch_genomad_genes_tsv_gz.mix(LOCAL_GENOMAD.out.genes_tsv_gz)
 
-    //-------------------------------------------
-    // MODULE: LOGAN_GENOMAD
-    // inputs:
-    // - [ [ meta ], [ logan_url.fna.gz ... ] ]
-    // - [ genomad_db ]
-    // outputs:
-    // - [ [ meta ], virus.fna.gz ]
-    // - [ [ meta ], virus_summary.tsv.gz ]
-    // - [ [ meta ], virus_genes.tsv.gz ]
-    // steps:
-    // - Create arrays (script)
-    // - Download assemblies (script)
-    // - Remove short contigs (script)
-    // - Run geNomad (script)
-    // - Save virus outputs (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Download LOGAN assemblies, run geNomad, and filter
+    //
     def ch_logan_assembly_batches = fna_gz.filter { meta, _fasta -> meta.source_db == 'LOGAN' }
         .map { meta, fasta -> [ meta.id, fasta ] }
         .collate(params.url_split_size * 5)
@@ -269,23 +185,9 @@ workflow CLASSIFY {
     ch_virus_fna_gz             = ch_virus_fna_gz.mix(LOGAN_GENOMAD.out.fna_gz)
     ch_genomad_genes_tsv_gz     = ch_genomad_genes_tsv_gz.mix(LOGAN_GENOMAD.out.genes_tsv_gz)
 
-    //-------------------------------------------
-    // MODULE: SPIRE_GENOMAD
-    // inputs:
-    // - [ [ meta ], [ spire_url.fna.gz ... ] ]
-    // - [ genomad_db ]
-    // outputs:
-    // - [ [ meta ], virus.fna.gz ]
-    // - [ [ meta ], virus_summary.tsv.gz ]
-    // - [ [ meta ], virus_genes.tsv.gz ]
-    // steps:
-    // - Create arrays (script)
-    // - Download assemblies (script)
-    // - Remove short contigs (script)
-    // - Run geNomad (script)
-    // - Save virus outputs (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Download SPIRE assemblies, run geNomad, and filter
+    //
     def ch_spire_urls = fna_gz.filter { meta, _fasta -> meta.source_db == 'SPIRE' }
         .map { meta, fasta -> [ meta.id, fasta ] }
         .collate(params.url_split_size)
@@ -302,21 +204,9 @@ workflow CLASSIFY {
     ch_virus_fna_gz             = ch_virus_fna_gz.mix(SPIRE_GENOMAD.out.fna_gz)
     ch_genomad_genes_tsv_gz     = ch_genomad_genes_tsv_gz.mix(SPIRE_GENOMAD.out.genes_tsv_gz)
 
-    //-------------------------------------------
-    // MODULE: GENOMAD_ENDTOEND
-    // inputs:
-    // - [ [ meta ], [ local.fna.gz ] ]
-    // - [ genomad_db ]
-    // outputs:
-    // - [ [ meta ], virus.fna.gz ]
-    // - [ [ meta ], virus_summary.tsv.gz ]
-    // - [ [ meta ], virus_genes.tsv.gz ]
-    // steps:
-    // - Run geNomad (script)
-    // - Save virus outputs (script)
-    // - Remove LQ (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Run geNomad on local assemblies, and filter
+    //
     def ch_no_db_fastas = fna_gz
         .filter { meta, _fasta ->
             (
@@ -331,63 +221,25 @@ workflow CLASSIFY {
     ch_virus_fna_gz             = ch_virus_fna_gz.mix(GENOMAD_ENDTOEND.out.fna_gz)
     ch_genomad_genes_tsv_gz     = ch_genomad_genes_tsv_gz.mix(GENOMAD_ENDTOEND.out.genes_tsv_gz)
 
-    //-------------------------------------------
-    // MODULE: CHECKV_ENDTOEND
-    // inputs:
-    // - [ [ meta ], [ virus.fna.gz ] ]
-    // - [ checkv_db ]
-    // outputs:
-    // - [ [ meta ], virus.fna.gz ]
-    // - [ [ meta ], virus_summary.tsv.gz ]
-    // - [ [ meta ], virus_genes.tsv.gz ]
-    // steps:
-    // - Run CheckV (script)
-    // - Save outputs (script)
-    // - Fix provirus headers (script)
-    // - Remove LQ (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Run CheckV and filter
+    //
     CHECKV_ENDTOEND(
         rmEmptyFastAs(ch_virus_fna_gz),
         checkv_db
     )
 
-    //-------------------------------------------
-    // MODULE: VIRALVERIFY
-    // inputs:
-    // - [ [ meta ], [ virus.fna.gz ] ]
-    // - [ checkv_db ]
-    // outputs:
-    // - [ [ meta ], virus.fna.gz ]
-    // - [ [ meta ], virus_summary.tsv.gz ]
-    // - [ [ meta ], virus_genes.tsv.gz ]
-    // steps:
-    // - Uncompress (script)
-    // - Run viralVerify (script)
-    // - Compress (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Run viralVerify and filter
+    //
     VIRALVERIFY_VIRALVERIFY(
         rmEmptyFastAs(CHECKV_ENDTOEND.out.virus_fna_gz),
-        VIRALVERIFY_DOWNLOAD.out.viralverify_db
+        VIRALVERIFY_DOWNLOAD.out.nbc_hmms
     )
 
-    //-------------------------------------------
-    // MODULE: UHVDB_VIRUSFILTER
-    // inputs:
-    // - [ [ meta ], [ virus.fna.gz ] ]
-    // - [ checkv_db ]
-    // outputs:
-    // - [ [ meta ], virus.fna.gz ]
-    // - [ [ meta ], virus_summary.tsv.gz ]
-    // - [ [ meta ], virus_genes.tsv.gz ]
-    // steps:
-    // - Uncompress (script)
-    // - Run viralVerify (script)
-    // - Compress (script)
-    // - Cleanup (script)
-    //--------------------------------------------
-    // prepare combined channel for filtering
+    //
+    // MODULE: Run UHVDB's virus filter
+    //
     ch_virus_filter_input = rmEmptyFastAs(CHECKV_ENDTOEND.out.virus_fna_gz)
         .combine(ch_virus_summaries_tsv_gz, by:0)
         .combine(ch_genomad_genes_tsv_gz, by:0)
@@ -399,38 +251,26 @@ workflow CLASSIFY {
         ch_dtr_sequences.first()
     )
 
-    //-------------------------------------------
-    // MODULE: UHVDB_CATHEADER
-    // inputs:
-    // - [ [ meta ], [ *_uhvdb_virusfilter.tsv.gz ... ] ]
-    // outputs:
-    // - [ [ meta ], uhvdb_classify.tsv.gz ]
-    // steps:
-    // - Combine files (script)
-    //--------------------------------------------
+    //
+    // MODULE: Combine UHVDB's virus filter TSVs
+    //
     ch_catheader_input = UHVDB_VIRUSFILTER.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:"new_mq_plus_classify" ], tsv_gz, 1, 'tsv.gz' ] }
     UHVDB_CATHEADER(
         ch_catheader_input,
         "${params.output_dir}/${params.new_release_id}_outputs/classify/"
     )
 
-    //-------------------------------------------
-    // MODULE: UHVDB_CATNOHEADER
-    // inputs:
-    // - [ [ meta ], [ *_uhvdb_virusfilter.fna.gz ... ] ]
-    // outputs:
-    // - [ [ meta ], uhvdb_classify.fna.gz ]
-    // steps:
-    // - Combine files (script)
-    //--------------------------------------------
-    ch_catnoheader_input = UHVDB_VIRUSFILTER.out.fna_gz.map { _meta, fna_gz -> fna_gz }.collect().map { fna_gz -> [ [ id:"new_mq_plus_viruses" ], fna_gz, 'fna.gz' ] }
+    //
+    // MODULE: Combine UHVDB's virus filter FASTAs viruses
+    //
+    ch_catnoheader_input = UHVDB_VIRUSFILTER.out.fna_gz.map { _meta, fasta_files -> fasta_files }.collect().map { fasta_files -> [ [ id:"new_mq_plus_viruses" ], fasta_files, 'fna.gz' ] }
     UHVDB_CATNOHEADER(
         ch_catnoheader_input,
         "${params.output_dir}/${params.new_release_id}_outputs/classify/"
     )
 
     emit:
-    classify_tsv_gz         = UHVDB_CATHEADER.out.combined
-    mq_plus_viruses_fna_gz  = UHVDB_CATNOHEADER.out.combined
+    classify_tsv_gz     = UHVDB_CATHEADER.out.combined
+    mq_viruses_fna_gz   = UHVDB_CATNOHEADER.out.combined
 }
 

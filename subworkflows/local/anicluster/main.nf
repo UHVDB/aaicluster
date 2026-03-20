@@ -56,13 +56,13 @@ workflow ANICLUSTER {
     //--------------------------------------------
     if ( file("${params.uhvdb_dir}/${cluster_level}_graph.tsv.gz").exists() ) {
         VCLUST_NEW2ALL(
-            new_reps_fna_gz.combine(old_reps_fna_gz.map { meta, fna_gz -> fna_gz }),
+            new_reps_fna_gz.combine(old_reps_fna_gz.map { _meta, fna_gz -> fna_gz }),
             min_ani,
             min_af
         )
 
         UHVDB_REPGRAPH(
-            new_reps_fna_gz.combine(old_reps_fna_gz.map { meta, fna_gz -> fna_gz }),
+            new_reps_fna_gz.combine(old_reps_fna_gz.map { _meta, fna_gz -> fna_gz }),
             ch_uhvdb_graph
         )
     }
@@ -130,7 +130,7 @@ workflow ANICLUSTER {
             new_reps_fna_gz.map { meta, fna_gz -> [ meta, fna_gz ] }
                 .combine(old_reps_fna_gz.map { meta, fna_gz -> [ meta, fna_gz ] })
                 .combine(virus_tsv_gz.map { _meta, tsv_gz -> tsv_gz })
-                .combine(completeness_tsv_gz.map { _meta, completeness_tsv_gz -> completeness_tsv_gz })
+                .combine(completeness_tsv_gz.map { _meta, completeness_file -> completeness_file })
                 .combine(MCL.out.mcl_gz.map { _meta, mcl_gz -> mcl_gz })
                 .combine(ch_uhvdb_metadata_tsv_gz),
             "${params.output_dir}/${params.new_release_id}_outputs/${cluster_level}_cluster/",
@@ -141,7 +141,7 @@ workflow ANICLUSTER {
             new_reps_fna_gz
                 .combine(old_reps_fna_gz)
                 .combine(virus_tsv_gz.map { _meta, tsv_gz -> tsv_gz })
-                .combine(completeness_tsv_gz.map { _meta, completeness_tsv_gz -> completeness_tsv_gz })
+                .combine(completeness_tsv_gz.map { _meta, completeness_file -> completeness_file })
                 .combine(MCL.out.mcl_gz.map { _meta, mcl_gz -> mcl_gz })
                 .combine(ch_uhvdb_metadata_tsv_gz),
             "${params.output_dir}/${params.new_release_id}_outputs/${cluster_level}_cluster/",

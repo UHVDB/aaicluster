@@ -34,10 +34,10 @@ def rmNonMultiFastAs(ch_fastas, min) {
         .filter { _meta, fasta ->
             try {
                 file(fasta).countFasta( limit: min ) > (min - 1)
-            } catch (java.util.zip.ZipException e) {
+            } catch (java.util.zip.ZipException _e) {
                 log.debug "[rmNonMultiFastAs]: ${fasta} is not in GZIP format, this is likely because it was cleaned with --remove_intermediate_files"
                 true
-            } catch (EOFException) {
+            } catch (_EOFException) {
                 log.debug "[rmNonMultiFastAs]: ${fasta} has an EOFException, this is likely an empty gzipped file."
                 false
             }
@@ -168,9 +168,9 @@ workflow {
         )
     }
 
-    // SUBWORKFLOW: ASSEMBLE
-    // If --run_coassembly, combine reads within coassembly groups
-    // Then run megahit to output assemblies
+    // 
+    // SUBWORKFLOW: Assemble input reads
+    //
     if ( params.run_assemble ) {
         ASSEMBLE(
             ch_preprocessed_spring
@@ -181,45 +181,46 @@ workflow {
         ch_assembly_fna_gz = channel.empty()
     }
 
-    // SUBWORKFLOW: DATABASES
-    // Download geNomad and CheckV databases
+    //
+    // SUBWORKFLOW: Download geNomad and CheckV databases
+    //
     DATABASES()
 
-    // SUBWORKFLOW: CLASSIFY
-    // Run geNomad, CheckV, and viralVerify on input assemblies
-    // Then, run UHVDB virus filter to output MQ+ viruses
+    //
+    // SUBWORKFLOW: Run geNomad, CheckV, viralVerify and UHVDB's virus filter to retain MQ+ viruses
+    //
     if ( params.run_classify ) {
         CLASSIFY(
             ch_input_fastas.mix(ch_assembly_fna_gz),
             DATABASES.out.genomad_db,
             DATABASES.out.checkv_db
         )
-        ch_mq_plus_viruses_fna_gz   = CLASSIFY.out.mq_plus_viruses_fna_gz
-        ch_classify_tsv_gz          = CLASSIFY.out.classify_tsv_gz
+        ch_mq_viruses_fna_gz    = CLASSIFY.out.mq_viruses_fna_gz
+        ch_classify_tsv_gz      = CLASSIFY.out.classify_tsv_gz
     } else {
-        ch_mq_plus_viruses_fna_gz   = ch_input_fastas.mix(ch_assembly_fna_gz)
-        ch_classify_tsv_gz          = channel.empty()
+        ch_mq_viruses_fna_gz    = ch_input_fastas.mix(ch_assembly_fna_gz)
+        ch_classify_tsv_gz      = channel.empty()
     }
 
-    // SUBWORKFLOW: HQFILTER
-    // Update CheckV with new complete viruses and re-run CheckV
-    // Then remove sequences with < 90% completeness to output HQ+ viruses
+    //
+    // SUBWORKFLOW: Update CheckV's database w/DTRs, re-run checkv on MQ+ viruses, filter to retain HQ+ viruses
+    //
     if ( params.run_hqfilter ) {
         HQFILTER(
-            ch_mq_plus_viruses_fna_gz,
+            ch_mq_viruses_fna_gz,
             ch_classify_tsv_gz,
             DATABASES.out.checkv_db
         )
         ch_hq_virus_fna_gz = HQFILTER.out.hq_viruses_fna_gz
         ch_hqfilter_tsv_gz = HQFILTER.out.hqfilter_tsv_gz
     } else {
-        ch_hq_virus_fna_gz = ch_mq_plus_viruses_fna_gz
+        ch_hq_virus_fna_gz = ch_mq_viruses_fna_gz
         ch_hqfilter_tsv_gz = channel.empty()
     }
 
-    // SUBWORKFLOW: HCFILTER
-    // Identify uncertain HQ+ viruses with >= 3 viral hallmarks and 0 plasmid hallmarks
-    // Combine with HQ+ confident viruses
+    //
+    // SUBWORKFLOW: Identify virus/plasmid hallmarks in uncertain viruses
+    //
     if ( params.run_hcfilter ) {
         HCFILTER(
             ch_hq_virus_fna_gz,
@@ -276,27 +277,13 @@ workflow {
         )
     }
 
-    // SUBWORKFLOW: IPHOP
-    // Run iPHoP on HQ HC genomovar reps w/o PHIST or CRISPR host
-    if ( params.run_iphop ) {
-        IPHOP(
-            ch_new_genomovars_fna_gz
-        )
-        iphop_genus_tsv_gz = IPHOP.out.genus_tsv_gz
-        iphop_genome_tsv_gz = IPHOP.out.genome_tsv_gz
-    } else {
-        iphop_genus_tsv_gz = channel.empty()
-        iphop_genome_tsv_gz = channel.empty()
-    }
-
     // SUBWORKFLOW: FUNCTION
     // Assign HQ HC genomovar rep proteins to UniProt/InterPro IDs
     // Assign HQ HC genomovar rep proteins to PHROGs/Empathi categories
     // Identify ARGs, VFs, and defense systems in HQ HC genomovar reps
     if ( params.run_function ) {
         FUNCTION(
-            ch_new_genomovars_fna_gz,
-            ch_new_classify_tsv_gz
+            ch_new_genomovars_fna_gz
         )
         ch_protein2hash_tsv_gz = FUNCTION.out.protein2hash_tsv_gz
         ch_pharokka_tsv_gz = FUNCTION.out.pharokka_tsv_gz
@@ -308,21 +295,8 @@ workflow {
         ch_empathi_csv_gz = channel.empty()
     }
 
-    //-------------------------------------------
     // SUBWORKFLOW: LIFESTYLE
-    // inputs:
-    // - [ [ meta ], hq_hc_virus.genomovar_reps.fna.gz ]
-    // - [ [ meta ], uhvdb_virus_classify.tsv.gz ]
-    // - [ [ meta ], phrogs.tsv.gz ]
-    // - [ [ meta ], empathi.tsv.gz ]
-    // outputs:
-    // - [ [ meta ], lifestyle.tsv.gz ]
-    // steps:
-    // - SEQKIT_SPLIT (module)
-    // - BACPHLIP (module)
-    // - UHVDB_LIFESTYLE (module) with input from classify (strong integration), phrogs and bacphlip (confident), empathi (unknown)
-    // - UHVDB_CATHEADER (module)
-    //--------------------------------------------
+    // Assign lifestyle to HQ HC genomovar reps based on BACPHLIP, PHROGs, and Empathi categories
     if ( params.run_lifestyle ) {
         LIFESTYLE(
             ch_new_genomovars_fna_gz,
@@ -334,50 +308,9 @@ workflow {
         )
     }
 
-    // //-------------------------------------------
-    // // MODULE: UHVDB_TAXASPLIT
-    // // inputs:
-    // // - [ [ meta ], unique_virus.fna.gz ]
-    // // - [ [ meta ], virus_summary.tsv.gz ]
-    // // outputs:
-    // // - [ [ meta ], unique_virus.taxa*.fna.gz ]
-    // // steps:
-    // // - Split fasta by taxa (script)
-    // // - Cleanup (script)
-    // //-------------------------------------------
-    // if ( params.run_anicluster || params.run_aaicluster ) {
-    //     UHVDB_TAXASPLIT(
-    //         ch_new_hq_hc_virus_fna_gz,
-    //         ch_new_classify_tsv_gz
-    //     )
-    //     ch_taxa_split_fna_gz = rmNonMultiFastAs(
-    //         UHVDB_TAXASPLIT.out.fna_gzs
-    //             .map { _meta, fna_gzs -> fna_gzs }
-    //             .flatten()
-    //             .map { fna_gz ->
-    //                 def taxa = fna_gz.getBaseName().toString() =~ /taxa([^\.]+)\.fna/
-    //                 [ [ id: fna_gz.getBaseName().replace(".fna", ""), taxa: taxa[0][1] ], fna_gz ]
-    //             },
-    //             1
-    //     )
-    // } else {
-    //     // ch_taxa_split_fna_gz = ch_new_hq_hc_virus_fna_gz
-    // }
 
-    //-------------------------------------------
     // SUBWORKFLOW: ANICLUSTER
-    // inputs:
-    // - [ [ meta ], hq_hc_virus.genomovar_reps.fna.gz ]
-    // - [ [ meta ], uhvdb_virus_classify.tsv.gz ]
-    // outputs:
-    // - [ [ meta ], aniclust.tsv.gz ]
-    // - [ [ meta ], species_reps.fna.gz ]
-    // steps:
-    // - SEQKIT_SPLIT2 (module)
-    // - VCLUST_NEW2ALL (module)
-    // - MCL (module)
-    // - UHVDB_ANIREPS (module)
-    //--------------------------------------------
+    // Cluster HQ HC genomovar reps into ANI clusters (species-level clusters) at 95% ANI
     if ( params.run_anicluster ) {
         ANICLUSTER(
             ch_new_genomovars_fna_gz.map { _meta, fna_gz -> [ [ id: 'species' ], fna_gz ] },
@@ -386,46 +319,19 @@ workflow {
             DEREPLICATE.out.new_hqfilter_tsv_gz,
             'species'
         )
-        ch_new_species_reps_fna_gz = ANICLUSTER.out.new_reps_fna_gz
-        ch_old_species_reps_fna_gz = ANICLUSTER.out.old_reps_fna_gz
-    } else {
-        ch_new_species_reps_fna_gz = ch_new_genomovars_fna_gz
     }
 
 
-    //-------------------------------------------
     // SUBWORKFLOW: AAICLUSTER
-    // inputs:
-    // - [ [ meta ], species_reps.fna.gz ]
-    // outputs:
-    // - [ [ meta ], aniclust.tsv.gz ]
-    // - [ [ meta ], species_reps.fna.gz ]
-    // steps:
-    // - SEQKIT_SPLIT (module)
-    // - BACPHLIP (module)
-    // - UHVDB_LIFESTYLE (module)
-    // - UHVDB_CATHEADER (module)
-    //--------------------------------------------
+    // Cluster HQ HC genomovar reps into AAI clusters (family-genus level clusters)
     if ( params.run_aaicluster ) {
         AAICLUSTER(
-            ch_new_species_reps_fna_gz
+            ANICLUSTER.out.new_reps_fna_gz
         )
     }
 
-    //-------------------------------------------
     // SUBWORKFLOW: UPDATE
-    // inputs:
-    // - [ [ meta ], mq_plus_viruses.fna.gz ]
-    // - [ [ meta ], hq_viruses_seqhasher.tsv.gz ]
-    // - [ [ meta ], hq_viruses_unique.fna.gz ]
-    // - [ [ meta ], hq_viruses_unique.tsv.gz ]
-    // - [ [ meta ], classify_rename.classify.tsv.gz ]
-    // steps:
-    // - SEQKIT_SPLIT (module)
-    // - BACPHLIP (module)
-    // - UHVDB_LIFESTYLE (module)
-    // - UHVDB_CATHEADER (module)
-    //--------------------------------------------
+    // Create a new release for UHVDB using pipeline outputs
     if ( params.run_update ) {
         UPDATE(
             DEREPLICATE.out.seqhasher_tsv_gz,
@@ -462,43 +368,12 @@ workflow {
             LIFESTYLE.out.lifestyle_tsv_gz,
             AAICLUSTER.out.gani_tsv_gz,
             AAICLUSTER.out.aaicluster_tsv_gz
-            // HCFILTER.out.seqhasher_tsv_gz,
-            // HCFILTER.out.all_unique_fna_gz,
-            // HCFILTER.out.hq_viruses_genomovars_tsv_gz,
-            // HCFILTER.out.new_classify_tsv_gz,
-            // HCFILTER.out.genomovar_new_reps_fna_gz,
-            // HCFILTER.out.genomovar_old_reps_fna_gz,
-            // ANICLUSTER.out.cluster_info_tsv_gz,
-            // ANICLUSTER.out.new_fna_gz,
-            // ANICLUSTER.out.updated_graph_tsv_gz,
         )
     }
 
-    //-------------------------------------------
     // SUBWORKFLOW: REFERENCEANALYZE
-    // inputs:
-    // - [ [ meta ], species_reps.fna.gz ]
-    // outputs:
-    // - [ [ meta ], aniclust.tsv.gz ]
-    // - [ [ meta ], species_reps.fna.gz ]
-    // steps:
-    // - SEQKIT_SPLIT (module)
-    // - BACPHLIP (module)
-    // - UHVDB_LIFESTYLE (module)
-    // - UHVDB_CATHEADER (module)
-    //--------------------------------------------
+    // Align reads to species reps and calculate reference-based activity score
 
-    //-------------------------------------------
     // SUBWORKFLOW: ASSEMBLYANALYZE
-    // inputs:
-    // - [ [ meta ], species_reps.fna.gz ]
-    // outputs:
-    // - [ [ meta ], aniclust.tsv.gz ]
-    // - [ [ meta ], species_reps.fna.gz ]
-    // steps:
-    // - SEQKIT_SPLIT (module)
-    // - BACPHLIP (module)
-    // - UHVDB_LIFESTYLE (module)
-    // - UHVDB_CATHEADER (module)
-    //--------------------------------------------
+    // Align reads to sample-specific assemblies and calculate assembly-based activity score
 }

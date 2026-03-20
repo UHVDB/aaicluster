@@ -9,10 +9,10 @@ def rmEmptyTsvs(ch_tsvs) {
         .filter { _meta, tsv ->
             try {
                 file(tsv).countLines( limit: 2 ) > 1
-            } catch (java.util.zip.ZipException e) {
+            } catch (java.util.zip.ZipException _e) {
                 log.debug "[rmEmptyTsvss]: ${tsv} is not in GZIP format, this is likely because it was cleaned with --remove_intermediate_files"
                 true
-            } catch (EOFException) {
+            } catch (_EOFException) {
                 log.debug "[rmEmptyTsvss]: ${tsv} has an EOFException, this is likely an empty gzipped file."
             }
         }
@@ -41,7 +41,7 @@ include { MCLCLUSTER as MCLCLUSTER_SUBGENUS     } from '../../../subworkflows/lo
 workflow AAICLUSTER {
 
     take:
-    species_reps_fna_gz // channel: [ [ meta ], virus.species_reps.fna.gz ]
+    species_reps_fna_gz
 
     main:
 
@@ -199,7 +199,7 @@ workflow AAICLUSTER {
     // - Combine files (script)
     //--------------------------------------------
     ch_catnoheader_input = PROTEINSIMILARITY_NORMSCORE.out.tsv_gz
-        .map { meta, tsv_gz -> [ tsv_gz ] }
+        .map { _meta, tsv_gz -> [ tsv_gz ] }
         .collect()
         .map { tsv_gz -> [ [ id:'hq_hc_species_proteinsimilarity' ], tsv_gz, 'tsv.gz' ] }
     UHVDB_CATNOHEADER(

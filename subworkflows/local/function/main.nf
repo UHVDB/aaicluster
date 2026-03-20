@@ -9,10 +9,10 @@ def rmEmptyFastAs(ch_fastas) {
         .filter { _meta, fasta ->
             try {
                 file(fasta).countFasta( limit: 1 ) > 0
-            } catch (java.util.zip.ZipException e) {
+            } catch (java.util.zip.ZipException _e) {
                 log.debug "[rmEmptyFastAs]: ${fasta} is not in GZIP format, this is likely because it was cleaned with --remove_intermediate_files"
                 true
-            } catch (EOFException) {
+            } catch (_EOFException) {
                 log.debug "[rmEmptyFastAs]: ${fasta} has an EOFException, this is likely an empty gzipped file."
             }
         }
@@ -55,7 +55,6 @@ workflow FUNCTION {
 
     take:
     virus_fna_gz            // channel: [ [ meta ], virus.split.fna.gz ]
-    virus_summary_tsv_gz    // channel: [ [ meta ], virus.summary.tsv.gz ]
 
     main:
 
@@ -522,16 +521,16 @@ workflow FUNCTION {
     emit:
     protein2hash_tsv_gz = UHVDB_PROTEINHASH.out.tsv_gz
     protein_faa_gz      = UHVDB_PROTEINHASH.out.faa_gz
-    protein_fna_gz      = UHVDB_CATNOHEADER.out.combined.filter { meta, fna_gz -> meta.id == 'new_proteins_pyrodigalgv' } // (for instrain)
-    bakta_tsv_gz        = UHVDB_CATHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'new_proteins_bakta' }
-    foldseek_tsv_gz     = UHVDB_CATNOHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'new_proteins_foldseek' }
-    interproscan_tsv_gz = UHVDB_CATNOHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'new_proteins_interproscan' }
-    card_tsv_gz         = UHVDB_CATNOHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'new_proteins_card' }
-    vfdb_tsv_gz         = UHVDB_CATNOHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'new_proteins_vfdb' }
-    defensefinder_tsv_gz= UHVDB_CATHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'new_proteins_defensefinder' }
-    pharokka_tsv_gz     = UHVDB_CATHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'new_proteins_pharokka' } // (for lifestyle subworkflow)
-    phold_tsv_gz        = UHVDB_CATHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'new_proteins_phold' } // (for lifestyle subworkflow)
-    empathi_csv_gz      = UHVDB_CATHEADER.out.combined.filter { meta, csv_gz -> meta.id == 'new_proteins_empathi' } // (for lifestyle subworkflow)
+    protein_fna_gz      = UHVDB_CATNOHEADER.out.combined.filter { meta, _fna_gz -> meta.id == 'new_proteins_pyrodigalgv' } // (for instrain)
+    bakta_tsv_gz        = UHVDB_CATHEADER.out.combined.filter { meta, _tsv_gz -> meta.id == 'new_proteins_bakta' }
+    foldseek_tsv_gz     = UHVDB_CATNOHEADER.out.combined.filter { meta, _tsv_gz -> meta.id == 'new_proteins_foldseek' }
+    interproscan_tsv_gz = UHVDB_CATNOHEADER.out.combined.filter { meta, _tsv_gz -> meta.id == 'new_proteins_interproscan' }
+    card_tsv_gz         = UHVDB_CATNOHEADER.out.combined.filter { meta, _tsv_gz -> meta.id == 'new_proteins_card' }
+    vfdb_tsv_gz         = UHVDB_CATNOHEADER.out.combined.filter { meta, _tsv_gz -> meta.id == 'new_proteins_vfdb' }
+    defensefinder_tsv_gz= UHVDB_CATHEADER.out.combined.filter { meta, _tsv_gz -> meta.id == 'new_proteins_defensefinder' }
+    pharokka_tsv_gz     = UHVDB_CATHEADER.out.combined.filter { meta, _tsv_gz -> meta.id == 'new_proteins_pharokka' } // (for lifestyle subworkflow)
+    phold_tsv_gz        = UHVDB_CATHEADER.out.combined.filter { meta, _tsv_gz -> meta.id == 'new_proteins_phold' } // (for lifestyle subworkflow)
+    empathi_csv_gz      = UHVDB_CATHEADER.out.combined.filter { meta, _csv_gz -> meta.id == 'new_proteins_empathi' } // (for lifestyle subworkflow)
 
 }
 

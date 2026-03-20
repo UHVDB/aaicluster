@@ -12,8 +12,6 @@ process GENOMAD_ENDTOEND {
     tuple val(meta), path("${meta.id}_virus.fna.gz")            , emit: fna_gz
     tuple val(meta), path("${meta.id}_virus_summary.tsv.gz")    , emit: summary_tsv_gz
     tuple val(meta), path("${meta.id}_virus_genes.tsv.gz")      , emit: genes_tsv_gz
-    path(".command.log")                                        , emit: log
-    path(".command.sh")                                         , emit: script
 
     script:
     def filter1         = '( ( \$virus_score >= 0.7 && \$length >= 2000 ) || ( \$taxonomy =~ "Inoviridae" ) )'

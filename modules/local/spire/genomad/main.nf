@@ -12,8 +12,6 @@ process SPIRE_GENOMAD {
     tuple val(meta), path("${meta.id}_virus.fna.gz")        , emit: fna_gz
     tuple val(meta), path("${meta.id}_virus_summary.tsv.gz"), emit: summary_tsv_gz
     tuple val(meta), path("${meta.id}_virus_genes.tsv.gz")  , emit: genes_tsv_gz
-    path(".command.log")                                    , emit: log
-    path(".command.sh")                                     , emit: script
 
     script:
     def download_list   = urls.collect { sample_url -> sample_url[1].toString() + ',\sout=' + sample_url[0].toString() + '.fna.gz' }.join(',')

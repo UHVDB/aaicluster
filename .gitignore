@@ -13,6 +13,4 @@ dbs/
 databases/*
 */zenodo/*
 assets/test_datasets/fnas/uhgv_hq_plus_10k.fna.gz
-test_results/
-test_tmp/
-Klebsiella/
+test_databases/

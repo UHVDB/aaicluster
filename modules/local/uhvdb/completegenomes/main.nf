@@ -9,8 +9,6 @@ process UHVDB_COMPLETEGENOMES {
 
     output:
     tuple val(meta), path("${meta.id}.uhvdb_complete_genomes.fna.gz")   , emit: fna_gz
-    path ".command.log"                                                 , emit: log
-    path ".command.sh"                                                  , emit: script
 
     script:
     """

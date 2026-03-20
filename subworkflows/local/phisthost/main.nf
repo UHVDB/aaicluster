@@ -43,7 +43,7 @@ workflow PHISTHOST {
     // - Compress (script)
     // - Cleanup (script)
     //--------------------------------------------
-    ch_subdirs = Channel
+    ch_subdirs = channel
         .fromPath("${params.uhbdb_dir}/**/*.agc", checkIfExists: true)
         .flatten()
         .collate(10)

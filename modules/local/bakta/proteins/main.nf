@@ -3,7 +3,7 @@ process BAKTA_PROTEINS {
     label 'process_high_mem'
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/55/55528c8c8b5d2d6116a45c2b84bf410dcf83af3aeffe01e17ff87a8a2989ee77/data"
     // Singularity: https://wave.seqera.io/view/builds/bd-ec47114f75cb3555_1?_gl=1*alkje3*_gcl_au*MTI1MzgxOTA5MC4xNzY4MjM1MzM1
-    time '24.h'
+    time 24.h
 
     input:
     tuple val(meta) , path(faa_gz)

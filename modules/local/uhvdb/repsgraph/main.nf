@@ -13,6 +13,8 @@ process UHVDB_REPGRAPH {
     path ".command.sh"                                          , emit: script
 
     script:
+    def ref = fnas_gz[0]
+    def query = fnas_gz[1]
     """
     ### Extract IDs of all sequences
     zgrep "^>" ${ref} | sed 's/^>//' > ${meta.id}.ids.txt

@@ -7,8 +7,6 @@ process TRTRIMMER {
 
     output:
     tuple val(meta), path("${meta.id}.tr-trimmer.fna.gz")   , emit: fna_gz
-    path ".command.log"                                     , emit: log
-    path ".command.sh"                                      , emit: script
 
     script:
     """

@@ -41,8 +41,8 @@ workflow IPHOP {
     ch_split_fna_gz = SEQKIT_SPLIT2.out.fastas_gz
         .map { _meta, fna_gzs -> fna_gzs }
         .flatten()
-        .map { fna_gz ->
-            [ [ id: fna_gz.getBaseName().replace(".fna", "") ], fna_gz ]
+        .map { fna_file ->
+            [ [ id: fna_file.getBaseName().replace(".fna", "") ], fna_file ]
         }
 
     //-------------------------------------------
@@ -79,7 +79,7 @@ workflow IPHOP {
     )
 
     emit:
-    genus_tsv_gz = UHVDB_CATHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'iphop_genus' }
-    genome_tsv_gz = UHVDB_CATHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'iphop_genome' }
+    genus_tsv_gz = UHVDB_CATHEADER.out.combined.filter { meta, _tsv_gz -> meta.id == 'iphop_genus' }
+    genome_tsv_gz = UHVDB_CATHEADER.out.combined.filter { meta, _tsv_gz -> meta.id == 'iphop_genome' }
 }
 

@@ -9,10 +9,10 @@ def rmEmptyFastAs(ch_fastas) {
         .filter { _meta, fasta ->
             try {
                 file(fasta).countFasta( limit: 1 ) > 0
-            } catch (java.util.zip.ZipException e) {
+            } catch (java.util.zip.ZipException _e) {
                 log.debug "[rmEmptyFastAs]: ${fasta} is not in GZIP format, this is likely because it was cleaned with --remove_intermediate_files"
                 true
-            } catch (EOFException) {
+            } catch (_EOFException) {
                 log.debug "[rmEmptyFastAs]: ${fasta} has an EOFException, this is likely an empty gzipped file."
             }
         }
@@ -172,7 +172,7 @@ workflow DEREPLICATE {
     // - Cleanup (script)
     //-------------------------------------------
     ANICLUSTER(
-        UHVDB_RENAME.out.new_fna_gz.map { meta, fna_gz -> [ [ id: 'new_hq_hc_genomovars' ], fna_gz ] },
+        UHVDB_RENAME.out.new_fna_gz.map { _meta, fna_gz -> [ [ id: 'new_hq_hc_genomovars' ], fna_gz ] },
         channel.of([[]]),
         UHVDB_CLASSIFYRENAME.out.tsv_gz,
         UHVDB_HQFILTERRENAME.out.tsv_gz,

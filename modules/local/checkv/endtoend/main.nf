@@ -9,13 +9,8 @@ process CHECKV_ENDTOEND {
     path db
 
     output:
-    tuple val(meta), path("${meta.id}_completeness.tsv.gz")     , emit: completeness_tsv_gz
-    tuple val(meta), path("${meta.id}_contamination.tsv.gz")    , emit: contamination_tsv_gz
-    tuple val(meta), path("${meta.id}_complete_genomes.tsv.gz") , emit: complete_genomes_tsv_gz , optional: true
     tuple val(meta), path("${meta.id}_viruses.fna.gz")          , emit: virus_fna_gz
-    tuple val(meta), path("${meta.id}_quality_summary.tsv.gz")  , emit: quality_summary_tsv_gz  , optional: true
-    path ".command.log"                                         , emit: log
-    path ".command.sh"                                          , emit: script
+    tuple val(meta), path("${meta.id}_quality_summary.tsv.gz")  , emit: quality_summary_tsv_gz
 
     script:
     def filter1         = '( \$aai_completeness >= 50 )'
@@ -64,6 +59,8 @@ process CHECKV_ENDTOEND {
         --out-file ${meta.id}_viruses.fna.gz
 
     ### Cleanup
-    rm -rf ${meta.id} ${meta.id}_proviruses_fix.fna ${meta.id}/
+    rm -rf ${meta.id} ${meta.id}_proviruses_fix.fna ${meta.id}/ ${meta.id}.viruses.fna.gz \\
+        ${meta.id}_completeness.tsv.gz ${meta.id}_contamination.tsv.gz ${meta.id}_complete_genomes.tsv.gz \\
+        ${meta.id}_filtered_checkv.txt
     """
 }

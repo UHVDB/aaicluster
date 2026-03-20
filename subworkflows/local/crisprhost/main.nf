@@ -33,8 +33,8 @@ workflow CRISPRHOST {
     ch_split_fna_gz = SEQKIT_SPLIT2.out.fastas_gz
         .map { _meta, fna_gzs -> fna_gzs }
         .flatten()
-        .map { fna_gz ->
-            [ [ id: fna_gz.getBaseName().replace(".fna", "") ], fna_gz ]
+        .map { fasta_file ->
+            [ [ id: fasta_file.getBaseName().replace(".fna", "") ], fasta_file ]
         }
 
     //-------------------------------------------
@@ -90,7 +90,7 @@ workflow CRISPRHOST {
     )
 
     emit:
-    crispr_tsv_gz       = UHVDB_CATHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'new_genomovars_crispr' }
-    crisprhost_tsv_gz   = UHVDB_CATHEADER.out.combined.filter { meta, tsv_gz -> meta.id == 'new_genomovars_crisprhost' }
+    crispr_tsv_gz       = UHVDB_CATHEADER.out.combined.filter { meta, _tsv_gz -> meta.id == 'new_genomovars_crispr' }
+    crisprhost_tsv_gz   = UHVDB_CATHEADER.out.combined.filter { meta, _tsv_gz -> meta.id == 'new_genomovars_crisprhost' }
 
 }

@@ -26,9 +26,9 @@ process VIRALVERIFY_VIRALVERIFY {
 
     ### Compress
     mv ${meta.id}_viralverify/${file(meta.id + ".fasta").getBaseName()}_result_table.csv ${meta.id}_viralverify.csv
-    gzip -c ${meta.id}_viralverify.csv > ${meta.id}_viralverify.csv.gz
+    gzip ${meta.id}_viralverify.csv
 
     ### Cleanup
-    rm -rf ${meta.id}.fasta ${meta.id}_viralverify
+    rm -rf ${meta.id}.fasta ${meta.id}_viralverify 
     """
 }

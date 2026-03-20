@@ -8,8 +8,6 @@ process CHECKV_DOWNLOAD {
 
     output:
     path "checkv_db/*"  , emit: checkv_db
-    path ".command.log" , emit: log
-    path ".command.sh"  , emit: script
 
     script:
     """

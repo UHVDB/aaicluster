@@ -4,17 +4,14 @@ process VIRALVERIFY_DOWNLOAD {
     tag "viralVerify v1.1; db v1.1"
 
     output:
-    path "viralverify_db.hmm"   , emit: viralverify_db
-    path ".command.log"         , emit: log
-    path ".command.sh"          , emit: script
+    path "nbc_hmms.hmm" , emit: nbc_hmms
 
     script:
     """
     ### Download database
-    wget https://figshare.com/ndownloader/files/17904323?private_link=f897d463b31a35ad7bf0
+    wget -O nbc_hmms.hmm.gz  https://ndownloader.figshare.com/files/17904323
 
     ### Decompress
-    mv 17904323?private_link=f897d463b31a35ad7bf0 viralverify_db.hmm.gz
-    gunzip viralverify_db.hmm.gz
+    gunzip nbc_hmms.hmm.gz
     """
 }

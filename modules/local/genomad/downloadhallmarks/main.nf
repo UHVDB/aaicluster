@@ -9,17 +9,15 @@ process GENOMAD_DOWNLOADHALLMARKS {
     output:
     path "genomad_1_9_hallmarks.hmm"    , emit: hmm
     path "genomad_metadata_v1.9.tsv.gz" , emit: tsv_gz
-    path(".command.log")                , emit: log
-    path(".command.sh")                 , emit: script
 
     script:
     def filter1         = '( \$PLASMID_HALLMARK == 1 )'
     def filter2         = '( \$VIRUS_HALLMARK == 1 )'
     """
     ### Download geNomad data
-    wget https://zenodo.org/records/14886553/files/genomad_hmm_v1.9.tar.gz?download=1 -O genomad_hmm_v1.9.tar.gz
-    wget https://zenodo.org/records/14886553/files/genomad_metadata_v1.9.tsv.gz?download=1 -O genomad_metadata_v1.9.tsv.gz
-    
+    aria2c --user-agent='Wget/1.21.1' 'https://zenodo.org/records/14886553/files/genomad_hmm_v1.9.tar.gz?download=1' -o genomad_hmm_v1.9.tar.gz
+    aria2c --user-agent='Wget/1.21.1' 'https://zenodo.org/records/14886553/files/genomad_metadata_v1.9.tsv.gz?download=1' -o genomad_metadata_v1.9.tsv.gz
+
     ### Identify hallmarks
     csvtk filter2 \\
         genomad_metadata_v1.9.tsv.gz \\
@@ -31,11 +29,11 @@ process GENOMAD_DOWNLOADHALLMARKS {
         --delete-header \\
         --out-file filtered_genomad.txt
 
-    sed 's/^/genomad_hmm_v1.9//g; s/\$/.hmm/g' filtered_genomad.txt > hallmark_hmms.txt
+    sed 's|^|genomad_hmm_v1.9/|g; s|\$|.hmm|g' filtered_genomad.txt > hallmark_hmms.txt
 
     ### Extract hallmarks
     gunzip genomad_hmm_v1.9.tar.gz
-    tar -xvf genomad_hmm_v1.9.tar --files-from genomad_hallmarks_hmms.txt
+    tar -xvf genomad_hmm_v1.9.tar --files-from hallmark_hmms.txt
 
     ### Combine hallmarks
     cat genomad_hmm_v1.9/*.hmm > genomad_1_9_hallmarks.hmm

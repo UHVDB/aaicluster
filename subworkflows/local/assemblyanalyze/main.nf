@@ -5,21 +5,18 @@
 */
 
 // MODULES
-include { MVIRS             } from '../../../modules/local/mvirs/oprs'
-include { PROPAGATE         } from '../../../modules/local/propagate'
-include { SPACEREXTRACTOR   } from '../../../modules/local/spacerextractor'
 
 //
 // SUBWORKFLOW: Run assembly-based analysis
 //
 workflow ASSEMBLYANALYZE {
 
-    take:
-    ch_preprocessed_spring  // channel: [ [ meta ], reads.spring ]
-    assembly_fna_gz         // channel: [ [ meta ], fna.gz ]
-    hq_virus_gbk_gz         // channel: [ [ meta ], gbk.gz ]
+    // take:
+    // ch_preprocessed_spring  // channel: [ [ meta ], reads.spring ]
+    // assembly_fna_gz         // channel: [ [ meta ], fna.gz ]
+    // hq_virus_gbk_gz         // channel: [ [ meta ], gbk.gz ]
 
-    main:
+    // main:
 
 
     // //

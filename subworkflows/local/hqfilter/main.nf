@@ -9,10 +9,10 @@ def rmEmptyFastAs(ch_fastas) {
         .filter { _meta, fasta ->
             try {
                 file(fasta).countFasta( limit: 1 ) > 0
-            } catch (java.util.zip.ZipException e) {
+            } catch (java.util.zip.ZipException _e) {
                 log.debug "[rmEmptyFastAs]: ${fasta} is not in GZIP format, this is likely because it was cleaned with --remove_intermediate_files"
                 true
-            } catch (EOFException) {
+            } catch (_EOFException) {
                 log.debug "[rmEmptyFastAs]: ${fasta} has an EOFException, this is likely an empty gzipped file."
             }
         }
@@ -35,185 +35,100 @@ include { VCLUST_ALL2ALL        } from '../../../modules/local/vclust/all2all'
 workflow HQFILTER {
 
     take:
-    fna_gz              // channel: [ [ meta ], fna.gz ]
-    tsv_gz              // channel: [ [ meta ], tsv.gz ]
-    checkv_db           // channel: [ checkv_db ]
+    mq_viruses_fna_gz
+    classify_tsv_gz
+    checkv_db
 
     main:
 
-    //-------------------------------------------
-    // MODULE: UHVDB_COMPLETEGENOMES
-    // inputs:
-    // - [ [ meta ], uhvdb_classify.tsv.gz, uhvdb_classify.fna.gz ]
-    // - [ checkv_db ]
-    // outputs:
-    // - [ [ meta ], complete_genomes.fna.gz ]
-    // steps:
-    // - Extract complete genomes (script)
-    // - Cleanup (script)
-    //--------------------------------------------
-    ch_complete_genomes_input = tsv_gz.map { meta, tsv_gz -> meta.id = 'complete_viruses'; [ meta, tsv_gz ] }
-        .combine(fna_gz.map { _meta, fna_gz -> fna_gz })
+    //
+    // MODULE: Extract complete genomes from classify output
+    //
+    ch_complete_genomes_input = classify_tsv_gz.map { meta, tsv_file -> meta.id = 'complete_viruses'; [ meta, tsv_file ] }
+        .combine(mq_viruses_fna_gz.map { _meta, fna_file -> fna_file })
     
     UHVDB_COMPLETEGENOMES(
         ch_complete_genomes_input
     )
 
-    //-------------------------------------------
-    // MODULE: TRTRIMMER
-    // inputs:
-    // - [ [ meta ], complete_genomes.fna.gz ]
-    // outputs:
-    // - [ [ meta ], complete_genomes.tr-trimmer.fna.gz ]
-    // steps:
-    // - Trim DTRs (script)
-    // - Compress (script)
-    //--------------------------------------------
+    //
+    // MODULE: Trim DTR regions from complete genomes
+    //
     TRTRIMMER(
         UHVDB_COMPLETEGENOMES.out.fna_gz
     )
 
-    //-------------------------------------------
-    // MODULE: VCLUST_ALL2ALL
-    // inputs:
-    // - [ [ meta ], virus_derep.reps.fna.gz ]
-    // outputs:
-    // - [ [ meta ], virus_genomovar.clusters.tsv.gz ]
-    // - [ [ meta ], virus_genomovar.reps.fna.gz ]
-    // steps:
-    // - Run vClust (script)
-    // - Extract reps (script)
-    // - Compress (script)
-    // - Cleanup (script)
-    //-------------------------------------------
+    //
+    // MODULE: Perform all-vs-all clustering to dereplicate complete genomes
+    //
     VCLUST_ALL2ALL(
         TRTRIMMER.out.fna_gz,
         channel.of([]),
-        0.95,     // min_ani
-        0.85,     // min_af
+        0.95,
+        0.85
     )
 
-    //-------------------------------------------
-    // MODULE: CHECKV_VCLUST
-    // inputs:
-    // - [ [ meta ], complete_genomes.tr-trimmer.fna.gz ]
-    // outputs:
-    // - [ [ meta ], complete_genomes.species_reps.fna.gz ]
-    // steps:
-    // - Build ref DB (script)
-    // - Compare query to ref (script)
-    // - Convert output format (script)
-    // - Align with LZ-ANI (script)
-    // - Extract new species (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Align dereplicate complete genomes to CheckV database and extract those that are novel
+    //
     CHECKV_VCLUST(
         VCLUST_ALL2ALL.out.new_fna_gz,
         checkv_db
     )
 
-    //-------------------------------------------
-    // MODULE: CHECKV_UPDATE
-    // inputs:
-    // - [ [ meta ], complete_genomes.novel_checkv.fna.gz ]
-    // outputs:
-    // - [ checkv_updated/ ]
-    // steps:
-    // - Decompress (script)
-    // - Update CheckV (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Update CheckV's database with novel complete genomes
+    //
     CHECKV_UPDATE(
         CHECKV_VCLUST.out.fna_gz,
         checkv_db
     )
 
-    //-------------------------------------------
-    // MODULE: SEQKIT_SPLIT
-    // inputs:
-    // - [ [ meta ], virus.fna.gz ]
-    // outputs:
-    // - [ [ meta ], [ virus.part_*.fna.gz ... ] ]
-    // steps:
-    // - Split fasta into chunks (script)
-    //--------------------------------------------
+    //
+    // MODULE: Split MQ viruses into batches for CheckV processing
+    //
     SEQKIT_SPLIT2(
-        fna_gz,
+        mq_viruses_fna_gz,
         params.checkv_split_size
     )
     ch_split_viruses_fna_gz = SEQKIT_SPLIT2.out.fastas_gz
         .map { _meta, fna_gzs -> fna_gzs }
         .flatten()
-        .map { fna_gz ->
-            [ [ id: fna_gz.getBaseName().replace(".fna", "") ], fna_gz ]
+        .map { fna_file ->
+            [ [ id: fna_file.getBaseName().replace(".fna", "") ], fna_file ]
         }
 
-    //-------------------------------------------
-    // MODULE: CHECKV_ENDTOEND
-    // inputs:
-    // - [ [ meta ], [ virus.fna.gz ] ]
-    // - [ checkv_db ]
-    // outputs:
-    // - [ [ meta ], virus.fna.gz ]
-    // - [ [ meta ], virus_summary.tsv.gz ]
-    // - [ [ meta ], virus_genes.tsv.gz ]
-    // steps:
-    // - Run CheckV (script)
-    // - Save outputs (script)
-    // - Fix provirus headers (script)
-    // - Remove LQ (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Run CheckV's completeness modules on MQ viruses
+    //
     CHECKV_COMPLETENESS(
         ch_split_viruses_fna_gz,
         CHECKV_UPDATE.out.checkv_db.first()
     )
 
-    //-------------------------------------------
-    // MODULE: UHVDB_HQFILTER
-    // inputs:
-    // - [ [ meta ], virus.fna.gz ]
-    // - [ checkv_db ]
-    // outputs:
-    // - [ [ meta ], virus.fna.gz ]
-    // - [ [ meta ], virus_summary.tsv.gz ]
-    // - [ [ meta ], virus_genes.tsv.gz ]
-    // steps:
-    // - Extract HQ viruses (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Extract HQ viruses based on CheckV AAI completeness estimates
+    //
     UHVDB_HQFILTER(
         ch_split_viruses_fna_gz.combine(CHECKV_COMPLETENESS.out.tsv_gz, by:0),
-        tsv_gz.first()
+        classify_tsv_gz.first()
     )
 
 
-    //-------------------------------------------
-    // MODULE: UHVDB_CATHEADER
-    // inputs:
-    // - [ [ meta ], [ *_quality_summary.tsv.gz ... ] ]
-    // outputs:
-    // - [ [ meta ], uhvdb_classify.tsv.gz ]
-    // steps:
-    // - Combine files (script)
-    //--------------------------------------------
+    //
+    // MODULE: Combine CheckV completeness output TSVs into a single file with a header
+    //
     ch_catheader_input = 
-        CHECKV_COMPLETENESS.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_hqfilter' ], tsv_gz, 1, 'tsv.gz' ] }
+        CHECKV_COMPLETENESS.out.tsv_gz.map { _meta, tsv_file -> tsv_file }.collect().map { tsv_file -> [ [ id:'new_hqfilter' ], tsv_file, 1, 'tsv.gz' ] }
     UHVDB_CATHEADER(
         ch_catheader_input,
         "${params.output_dir}/${params.new_release_id}_outputs/hqfilter"
     )
 
-    //-------------------------------------------
-    // MODULE: UHVDB_CATNOHEADER
-    // inputs:
-    // - [ [ meta ], [ *_uhvdb_hqfilter.fna.gz ... ] ]
-    // outputs:
-    // - [ [ meta ], uhvdb_classify.fna.gz ]
-    // steps:
-    // - Combine files (script)
-    //--------------------------------------------
-    ch_catnoheader_input = UHVDB_HQFILTER.out.fna_gz.map { _meta, fna_gz -> fna_gz }.collect().map { fna_gz -> [ [ id:'new_hq_viruses' ], fna_gz, 'fna.gz' ] }
+    //
+    // MODULE: Combine HQ virus FASTA files into a single file
+    //
+    ch_catnoheader_input = UHVDB_HQFILTER.out.fna_gz.map { _meta, fna_file -> fna_file }.collect().map { fna_file -> [ [ id:'new_hq_viruses' ], fna_file, 'fna.gz' ] }
     UHVDB_CATNOHEADER(
         ch_catnoheader_input,
         "${params.output_dir}/${params.new_release_id}_outputs/hqfilter"
