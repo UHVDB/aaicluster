@@ -1,7 +1,10 @@
 process BACPHLIP {
     tag "${meta.id}"
     label 'process_high'
-    container "community.wave.seqera.io/library/bacphlip:0.9.6--0f0cde2d4f3aa51b"
+    conda "${moduleDir}/environment.yml"
+    container "${workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+        'oras://community.wave.seqera.io/library/bacphlip:0.9.6--91282ce9bce2984c' :
+        'community.wave.seqera.io/library/bacphlip:0.9.6--0f0cde2d4f3aa51b'}"
 
     input:
     tuple val(meta), path(fna_gz)
