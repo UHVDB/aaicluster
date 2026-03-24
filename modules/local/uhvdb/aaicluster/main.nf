@@ -2,14 +2,15 @@ process UHVDB_AAICLUSTER {
     tag "${meta.id}"
     label 'process_medium'
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/95/951a421e393d27a43650e0d55d6a1ae37ad4ce9f2124b14e29fce46853b6ac5c/data"
-    storeDir "${publish_dir}/"
+    publishDir "${publish_dir}", mode: 'copy', overwrite: true
     
     input:
-    tuple val(meta) , path(fna_gz)
-    tuple val(meta2), path(family_mcl)
-    tuple val(meta3), path(subfamily_mcl)
-    tuple val(meta4), path(genus_mcl)
-    tuple val(meta5), path(subgenus_mcl)
+    tuple val(meta) , path(new_fna_gz)
+    tuple val(meta2), path(old_fna_gz)
+    tuple val(meta3), path(family_mcl)
+    tuple val(meta4), path(subfamily_mcl)
+    tuple val(meta5), path(genus_mcl)
+    tuple val(meta6), path(subgenus_mcl)
     val(publish_dir)
 
     output:
@@ -22,7 +23,7 @@ process UHVDB_AAICLUSTER {
     def subgenus_arg = subgenus_mcl ? "--subgenus ${subgenus_mcl}" : "--subgenus ''"
     
     """
-    zgrep "^>" ${fna_gz} | sed 's/>//g; s/\s.*//' >> ${meta.id}.all_ids.txt
+    zgrep "^>" ${new_fna_gz} ${old_fna_gz} | sed 's/>//g; s/\s.*//' >> ${meta.id}.all_ids.txt
 
     ### Generate cluster assignments at each rank
     uhvdb_aaicluster.py \\

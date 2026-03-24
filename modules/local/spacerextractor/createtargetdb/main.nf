@@ -9,8 +9,8 @@ process SPACEREXTRACTOR_CREATETARGETDB {
 
     output:
     tuple val(meta) , path("virus_targets_db/") , emit: db
-    path(".command.log")                        , emit: log
-    path(".command.sh")                         , emit: script
+    // path(".command.log")                        , emit: log
+    // path(".command.sh")                         , emit: script
 
     script:
     """

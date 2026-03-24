@@ -13,19 +13,13 @@ include { SEQKIT_GREP                       } from '../../../modules/local/seqki
 workflow CRISPRHOST {
 
     take:
-    fna_gz // channel: [ [ meta ], fna.gz ]
+    fna_gz
 
     main:
 
-    //-------------------------------------------
-    // MODULE: SEQKIT_SPLIT
-    // inputs:
-    // - [ [ meta ], virus.fna.gz ]
-    // outputs:
-    // - [ [ meta ], [ virus.part_*.fna.gz ... ] ]
-    // steps:
-    // - Split sequences (script)
-    //--------------------------------------------
+    //
+    // MODULE: Split virus genomes into smaller chunks for more efficient mapping
+    //
     SEQKIT_SPLIT2(
         fna_gz,
         params.crisprhost_split_size
@@ -37,51 +31,27 @@ workflow CRISPRHOST {
             [ [ id: fasta_file.getBaseName().replace(".fna", "") ], fasta_file ]
         }
 
-    //-------------------------------------------
-    // MODULE: SPACEREXTRACTOR_CREATETARGETDB
-    // inputs:
-    // - [ [ meta ], virus.part_*.fna.gz ]
-    // outputs:
-    // - [ [ meta ], target_db/ ]
-    // steps:
-    // - Decompress (script)
-    // - Create DB (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Create target database for spacer mapping
+    //
     SPACEREXTRACTOR_CREATETARGETDB(
         ch_split_fna_gz
     )
 
-    //-------------------------------------------
-    // MODULE: SPACEREXTRACTOR_MAPTOTARGET
-    // inputs:
-    // - [ [ neta ], virus.part_*.fna.gz ]
-    // - [ [ meta ], target_db/ ]
-    // outputs:
-    // - [ [ meta ], *.spacerextractor.tsv.gz ]
-    // - [ [ meta ], *.crisprhost.tsv.gz ]
-    // steps:
-    // - Map to target (script)
-    // - Filter and get taxonomy (script)
-    // - Compress (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Align spacers to target database and determine taxonomy
+    //
     ch_spacer_fasta = channel.fromPath(params.spacer_fasta)
         .map { fasta -> [ [ id: 'spacers' ], fasta ] }
     SPACEREXTRACTOR_MAPTOTARGET(
         ch_spacer_fasta.collect(),
+        channel.fromPath(params.spacer_info).collect(),
         SPACEREXTRACTOR_CREATETARGETDB.out.db
     )
 
-    //-------------------------------------------
-    // MODULE: UHVDB_CATHEADER
-    // inputs:
-    // - [ [ meta ], [ *.crisprhost.tsv.gz ... ] ]
-    // outputs:
-    // - [ [ meta ], uhvdb_classify.tsv.gz ]
-    // steps:
-    // - Combine files (script)
-    //--------------------------------------------
+    //
+    // MODULE: Combine results across all chunks
+    //
     ch_catheader_input = SPACEREXTRACTOR_MAPTOTARGET.out.se_tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_genomovars_crispr' ], tsv_gz, 1, 'tsv.gz' ] }
         .mix(SPACEREXTRACTOR_MAPTOTARGET.out.crisprhost_tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_genomovars_crisprhost' ], tsv_gz, 1, 'tsv.gz' ] })
     UHVDB_CATHEADER(

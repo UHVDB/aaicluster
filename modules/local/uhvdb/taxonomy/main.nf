@@ -3,7 +3,7 @@ process UHVDB_TAXONOMY {
     label 'process_low'
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/20/20f2108184abf393bb57a8dab1ab4afb4e3c51a06c0c72e0f7f17f3e5ad25a0c/data"
     // Singularity: https://wave.seqera.io/view/builds/bd-dbcb4ee0f0334b05_1?_gl=1*1lf6zxd*_gcl_au*MTI1MzgxOTA5MC4xNzY4MjM1MzM1
-    storeDir "${params.output_dir}/${params.new_release_id}_outputs/taxonomy"
+    publishDir "${params.output_dir}/${params.new_release_id}_outputs/taxonomy", mode: 'copy', overwrite: true
 
     input:
     tuple val(meta), path(normscore_tsv_gz)

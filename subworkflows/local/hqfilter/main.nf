@@ -44,8 +44,9 @@ workflow HQFILTER {
     //
     // MODULE: Extract complete genomes from classify output
     //
-    ch_complete_genomes_input = classify_tsv_gz.map { meta, tsv_file -> meta.id = 'complete_viruses'; [ meta, tsv_file ] }
+    ch_complete_genomes_input = classify_tsv_gz
         .combine(mq_viruses_fna_gz.map { _meta, fna_file -> fna_file })
+        .map { _meta, tsv_file, fna_gz -> [ [ id:'complete_viruses' ], tsv_file, fna_gz ] }
     
     UHVDB_COMPLETEGENOMES(
         ch_complete_genomes_input
@@ -111,7 +112,7 @@ workflow HQFILTER {
     //
     UHVDB_HQFILTER(
         ch_split_viruses_fna_gz.combine(CHECKV_COMPLETENESS.out.tsv_gz, by:0),
-        classify_tsv_gz.first()
+        classify_tsv_gz
     )
 
 

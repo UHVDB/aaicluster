@@ -2,11 +2,11 @@ process PHOLD_INSTALL {
     label 'process_gpu'
     conda "${moduleDir}/environment.yml"
     container null
-    storeDir "${params.db_dir}/phold/1.2.0"
-    tag "Phold v1.2.0"
+    tag "Phold v1.2.2"
 
     output:
-    path("phold_db/")       , emit: db
+    path("phold_db/")   , emit: db
+    path(".installed")  , emit: installed
 
     script:
     """
@@ -17,5 +17,8 @@ process PHOLD_INSTALL {
 
     # install pytorch with cuda support
     micromamba install -c conda-forge pytorch=*=cuda* -y
+    pip install tiktoken
+
+    touch ".installed"
     """
 }

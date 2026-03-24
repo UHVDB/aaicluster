@@ -12,6 +12,10 @@ def open_maybe_gzip(path: str, mode: str = "rt"):
         return gzip.open(path, mode)
     return open(path, mode)
 
+def write_empty_output(path: str):
+    with open_maybe_gzip(path, "wt"):
+        pass
+
 
 def parse_args(args=None):
     parser = argparse.ArgumentParser(
@@ -50,13 +54,21 @@ def main(args=None):
         ['id']
     )
 
-    # load graph
-    graph_df = pl.read_csv(
-        args.input_graph,
-        separator="\t",
-        has_header=False,
-        new_columns=["id1", "id2", "gani"],
-    )
+    # load graph (handle empty input file)
+    try:
+        graph_df = pl.read_csv(
+            args.input_graph,
+            separator="\t",
+            has_header=False,
+            new_columns=["id1", "id2", "gani"],
+        )
+    except pl.exceptions.NoDataError:
+        write_empty_output(args.output_graph)
+        return 0
+
+    if graph_df.height == 0:
+        write_empty_output(args.output_graph)
+        return 0
 
     # filter to graph to only include edges where both id1 and id2 are in ids_df
     (
@@ -67,7 +79,7 @@ def main(args=None):
             )
             .filter(pl.col("gani").is_not_null())
             .select(["id1", "id2", "gani"])
-            .write_csv(args.output_graph, separator="\t", has_header=False)
+            .write_csv(args.output_graph, separator="\t", include_header=False)
     )
 
 

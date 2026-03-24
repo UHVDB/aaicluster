@@ -6,13 +6,14 @@ process SPACEREXTRACTOR_MAPTOTARGET {
 
     input:
     tuple val(meta) , path(fna_gz)
+    path(spacer_info)
     tuple val(meta2), path(target_db)
 
     output:
     tuple val(meta), path("${meta2.id}.spacerextractor.tsv.gz") , emit: se_tsv_gz
     tuple val(meta), path("${meta2.id}.crisprhost.tsv.gz")      , emit: crisprhost_tsv_gz
-    path(".command.log")                                        , emit: log
-    path(".command.sh")                                         , emit: script
+    // path(".command.log")                                        , emit: log
+    // path(".command.sh")                                         , emit: script
 
     script:
     """
@@ -28,7 +29,7 @@ process SPACEREXTRACTOR_MAPTOTARGET {
     mv ${meta2.id}_map_results/*_vs_virus_targets_db_all_hits.tsv ${meta2.id}.spacerextractor_map.tsv
     ### Filter and get taxonomy
     uhvdb_crisprhost.py \\
-        --host_info ${params.spacer_info} \\
+        --host_info ${spacer_info} \\
         --se_tsv ${meta2.id}.spacerextractor_map.tsv \\
         --output ${meta2.id}
 

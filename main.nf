@@ -189,7 +189,7 @@ workflow {
     //
     // SUBWORKFLOW: Run geNomad, CheckV, viralVerify and UHVDB's virus filter to retain MQ+ viruses
     //
-    if ( params.run_classify ) {
+    if ( params.run_classify || params.run_update ) {
         CLASSIFY(
             ch_input_fastas.mix(ch_assembly_fna_gz),
             DATABASES.out.genomad_db,
@@ -205,7 +205,7 @@ workflow {
     //
     // SUBWORKFLOW: Update CheckV's database w/DTRs, re-run checkv on MQ+ viruses, filter to retain HQ+ viruses
     //
-    if ( params.run_hqfilter ) {
+    if ( params.run_hqfilter || params.run_update ) {
         HQFILTER(
             ch_mq_viruses_fna_gz,
             ch_classify_tsv_gz,
@@ -221,153 +221,221 @@ workflow {
     //
     // SUBWORKFLOW: Identify virus/plasmid hallmarks in uncertain viruses
     //
-    if ( params.run_hcfilter ) {
+    if ( params.run_hcfilter || params.run_update ) {
         HCFILTER(
             ch_hq_virus_fna_gz,
             ch_classify_tsv_gz
         )
         ch_hq_hc_viruses_fna_gz    = HCFILTER.out.hq_hc_viruses_fna_gz
+        ch_hcfilter_tsv_gz         = HCFILTER.out.hcfilter_tsv_gz
     } else {
         ch_hq_hc_viruses_fna_gz    = ch_hq_virus_fna_gz
+        ch_hcfilter_tsv_gz         = channel.empty()
     }
 
-    // SUBWORKFLOW: DEREPLICATE
-    // Dereplicate HQ HC viruses with seqhasher and rename
-    // Cluster HQ HC viruses into genomovars
-    if ( params.run_dereplicate ) {
+    //
+    // SUBWORKFLOW: Dereplicate HQ HC viruses using sequence hash (unique) and 99.5% ANI (genomovars)
+    // 
+    if ( params.run_dereplicate || params.run_update ) {
         DEREPLICATE(
             ch_hq_hc_viruses_fna_gz,
             ch_classify_tsv_gz,
             ch_hqfilter_tsv_gz,
             HCFILTER.out.hcfilter_tsv_gz
         )
-        ch_new_genomovars_fna_gz   = DEREPLICATE.out.genomovar_new_reps_fna_gz
-        ch_old_genomovars_fna_gz   = DEREPLICATE.out.genomovar_old_reps_fna_gz
-        ch_new_classify_tsv_gz     = DEREPLICATE.out.new_classify_tsv_gz
+        ch_seqhasher_tsv_gz             = DEREPLICATE.out.seqhasher_tsv_gz
+        ch_mapping_tsv_gz               = DEREPLICATE.out.mapping_tsv_gz
+        ch_all_unique_fna_gz            = DEREPLICATE.out.all_unique_fna_gz
+        ch_new_classify_tsv_gz          = DEREPLICATE.out.new_classify_tsv_gz
+        ch_new_hqfilter_tsv_gz          = DEREPLICATE.out.new_hqfilter_tsv_gz
+        ch_new_hcfilter_tsv_gz          = DEREPLICATE.out.new_hcfilter_tsv_gz
+        ch_genomovars_gani_tsv_gz       = DEREPLICATE.out.genomovars_gani_tsv_gz
+        ch_genomovars_info_tsv_gz       = DEREPLICATE.out.genomovars_info_tsv_gz
+        ch_genomovar_new_reps_fna_gz    = DEREPLICATE.out.genomovar_new_reps_fna_gz
+        ch_genomovar_old_reps_fna_gz    = DEREPLICATE.out.genomovar_old_reps_fna_gz
     } else {
-        ch_new_genomovars_fna_gz   = ch_hq_virus_fna_gz
-        ch_old_genomovars_fna_gz   = ch_hq_virus_fna_gz
-        ch_new_classify_tsv_gz     = ch_classify_tsv_gz
+        ch_seqhasher_tsv_gz             = channel.empty()
+        ch_mapping_tsv_gz               = channel.empty()
+        ch_all_unique_fna_gz            = channel.empty()
+        ch_new_classify_tsv_gz          = channel.empty()
+        ch_new_hqfilter_tsv_gz          = channel.empty()
+        ch_new_hcfilter_tsv_gz          = channel.empty()
+        ch_genomovars_gani_tsv_gz       = channel.empty()
+        ch_genomovars_info_tsv_gz       = channel.empty()
+        ch_genomovar_new_reps_fna_gz    = ch_hq_hc_viruses_fna_gz
+        ch_genomovar_old_reps_fna_gz    = channel.empty()
     }
 
-    // SUBWORKFLOW: TAXONOMY
-    // Align HQ HC genomovar reps to ICTV sequences
-    // Then, assign taxonomy based on geNomad markers and best ICTV alignment
-    if ( params.run_taxonomy ) {
+    // 
+    // SUBWORKFLOW: Align to ICTV references and assign taxonomy
+    //
+    if ( params.run_taxonomy || params.run_update ) {
         TAXONOMY(
-            ch_new_genomovars_fna_gz,
+            ch_genomovar_new_reps_fna_gz,
             ch_new_classify_tsv_gz,
             params.vmr_url
         )
+        ch_taxonomy_tsv_gz = TAXONOMY.out.taxonomy_tsv_gz
+        ch_ictv_hits_tsv_gz = TAXONOMY.out.ictv_hits_tsv_gz
+    } else {
+        ch_taxonomy_tsv_gz = channel.empty()
+        ch_ictv_hits_tsv_gz = channel.empty()
     }
 
-    // SUBWORKFLOW: PHIST
-    // Run PHIST on HQ HC genomovar reps
-    if ( params.run_phist ) {
+    //
+    // SUBWORKFLOW: Identify viruses containing in UHBDB genomes using PHIST
+    //
+    if ( params.run_phist || params.run_update ) {
         PHISTHOST(
-            ch_new_genomovars_fna_gz
+            ch_genomovar_new_reps_fna_gz
         )
+        ch_phist_tsv_gz = PHISTHOST.out.phist_tsv_gz
+        ch_phisthost_tsv_gz = PHISTHOST.out.phisthost_tsv_gz
+    } else {
+        ch_phist_tsv_gz = channel.empty()
+        ch_phisthost_tsv_gz = channel.empty()
     }
 
-    // SUBWORKFLOW: CRISPRHOST
-    // Align CRISPR spacers to HQ HC genomovar reps
-    if ( params.run_crisprhost ) {
+    // 
+    // SUBWORKFLOW: Align CRISPR spacesr to UHVDB genomes
+    //
+    if ( params.run_crisprhost || params.run_update ) {
         CRISPRHOST(
-            ch_new_genomovars_fna_gz
+            ch_genomovar_new_reps_fna_gz
         )
+        ch_crispr_tsv_gz = CRISPRHOST.out.crispr_tsv_gz
+        ch_crisprhost_tsv_gz = CRISPRHOST.out.crisprhost_tsv_gz
+    } else {
+        ch_crispr_tsv_gz = channel.empty()
+        ch_crisprhost_tsv_gz = channel.empty()
     }
 
-    // SUBWORKFLOW: FUNCTION
-    // Assign HQ HC genomovar rep proteins to UniProt/InterPro IDs
-    // Assign HQ HC genomovar rep proteins to PHROGs/Empathi categories
-    // Identify ARGs, VFs, and defense systems in HQ HC genomovar reps
-    if ( params.run_function ) {
+    //
+    // SUBWORKFLOW: Predict proteins and align to UniProt, CARD, VFDB, DefenseFinder, PHROGs, and Empathi
+    //
+    if ( params.run_function || params.run_update ) {
         FUNCTION(
-            ch_new_genomovars_fna_gz
+            ch_genomovar_new_reps_fna_gz
         )
         ch_protein2hash_tsv_gz = FUNCTION.out.protein2hash_tsv_gz
+        ch_protein_faa_gz = FUNCTION.out.protein_faa_gz
+        ch_bakta_tsv_gz = FUNCTION.out.bakta_tsv_gz
+        ch_foldseek_tsv_gz = FUNCTION.out.foldseek_tsv_gz
+        ch_interproscan_tsv_gz = FUNCTION.out.interproscan_tsv_gz
+        ch_card_tsv_gz = FUNCTION.out.card_tsv_gz
+        ch_vfdb_tsv_gz = FUNCTION.out.vfdb_tsv_gz
+        ch_defensefinder_tsv_gz = FUNCTION.out.defensefinder_tsv_gz
         ch_pharokka_tsv_gz = FUNCTION.out.pharokka_tsv_gz
         ch_phold_tsv_gz = FUNCTION.out.phold_tsv_gz
         ch_empathi_csv_gz = FUNCTION.out.empathi_csv_gz
     } else {
+        ch_protein2hash_tsv_gz = channel.empty()
+        ch_protein_faa_gz = channel.empty()
+        ch_bakta_tsv_gz = channel.empty()
+        ch_foldseek_tsv_gz = channel.empty()
+        ch_interproscan_tsv_gz = channel.empty()
+        ch_card_tsv_gz = channel.empty()
+        ch_vfdb_tsv_gz = channel.empty()
+        ch_defensefinder_tsv_gz = channel.empty()
         ch_pharokka_tsv_gz = channel.empty()
         ch_phold_tsv_gz = channel.empty()
         ch_empathi_csv_gz = channel.empty()
     }
 
-    // SUBWORKFLOW: LIFESTYLE
-    // Assign lifestyle to HQ HC genomovar reps based on BACPHLIP, PHROGs, and Empathi categories
-    if ( params.run_lifestyle ) {
+    //
+    // SUBWORKFLOW: Assign lifestyle to HQ HC genomovar reps based on BACPHLIP, PHROGs, and Empathi categories
+    //
+    if ( params.run_lifestyle || params.run_update ) {
         LIFESTYLE(
-            ch_new_genomovars_fna_gz,
+            ch_genomovar_new_reps_fna_gz,
             ch_new_classify_tsv_gz,
             ch_pharokka_tsv_gz,
             ch_phold_tsv_gz,
             ch_empathi_csv_gz,
             ch_protein2hash_tsv_gz
         )
+        ch_lifestyle_tsv_gz = LIFESTYLE.out.lifestyle_tsv_gz
+    } else {
+        ch_lifestyle_tsv_gz = channel.empty()
     }
 
 
-    // SUBWORKFLOW: ANICLUSTER
-    // Cluster HQ HC genomovar reps into ANI clusters (species-level clusters) at 95% ANI
-    if ( params.run_anicluster ) {
+    //
+    // SUBWORKFLOW: Cluster HQ HC genomovar reps into ANI species clusters
+    //
+    if ( params.run_anicluster || params.run_update ) {
         ANICLUSTER(
-            ch_new_genomovars_fna_gz.map { _meta, fna_gz -> [ [ id: 'species' ], fna_gz ] },
-            channel.of([[]]), 
+            ch_genomovar_new_reps_fna_gz.map { _meta, fna_gz -> [ [ id: 'species' ], fna_gz ] },
             ch_new_classify_tsv_gz,
             DEREPLICATE.out.new_hqfilter_tsv_gz,
             'species'
         )
+        ch_ani_gani_tsv_gz = ANICLUSTER.out.gani_tsv_gz
+        ch_ani_cluster_info_tsv_gz = ANICLUSTER.out.cluster_info_tsv_gz
+        ch_ani_new_reps_fna_gz = ANICLUSTER.out.new_reps_fna_gz
+        ch_ani_old_reps_fna_gz = ANICLUSTER.out.old_reps_fna_gz
+    } else {
+        ch_ani_gani_tsv_gz = channel.empty()
+        ch_ani_cluster_info_tsv_gz = channel.empty()
+        ch_ani_new_reps_fna_gz = ch_genomovar_new_reps_fna_gz
+        ch_ani_old_reps_fna_gz = channel.empty()
     }
 
 
-    // SUBWORKFLOW: AAICLUSTER
-    // Cluster HQ HC genomovar reps into AAI clusters (family-genus level clusters)
-    if ( params.run_aaicluster ) {
+    // 
+    // SUBWORKFLOW: Cluster ANI species reps into AAI clusters
+    // 
+    if ( params.run_aaicluster || params.run_update ) {
         AAICLUSTER(
-            ANICLUSTER.out.new_reps_fna_gz
+            ANICLUSTER.out.new_reps_fna_gz,
+            ANICLUSTER.out.old_reps_fna_gz
         )
+        ch_aai_normscore_tsv_gz = AAICLUSTER.out.normscore_tsv_gz
+        ch_aai_clusters_tsv_gz  = AAICLUSTER.out.clusters_tsv_gz
+    } else {
+        ch_aai_normscore_tsv_gz = channel.empty()
+        ch_aai_clusters_tsv_gz  = channel.empty()
     }
 
-    // SUBWORKFLOW: UPDATE
-    // Create a new release for UHVDB using pipeline outputs
+    //
+    // SUBWORKFLOW: Create a new release for UHVDB using pipeline outputs
+    //
     if ( params.run_update ) {
         UPDATE(
-            DEREPLICATE.out.seqhasher_tsv_gz,
-            DEREPLICATE.out.mapping_tsv_gz,
-            DEREPLICATE.out.all_unique_fna_gz,
-            DEREPLICATE.out.new_classify_tsv_gz,
-            DEREPLICATE.out.new_hqfilter_tsv_gz,
-            DEREPLICATE.out.new_hcfilter_tsv_gz,
-            DEREPLICATE.out.genomovars_gani_tsv_gz,
-            DEREPLICATE.out.genomovars_info_tsv_gz,
-            DEREPLICATE.out.genomovar_new_reps_fna_gz,
-            DEREPLICATE.out.genomovar_old_reps_fna_gz,
-            ANICLUSTER.out.gani_tsv_gz,
-            ANICLUSTER.out.cluster_info_tsv_gz,
-            ANICLUSTER.out.new_reps_fna_gz,
-            ANICLUSTER.out.old_reps_fna_gz,
-            TAXONOMY.out.ictv_hits_tsv_gz,
-            TAXONOMY.out.taxonomy_tsv_gz,
-            PHISTHOST.out.phist_tsv_gz,
-            PHISTHOST.out.phisthost_tsv_gz,
-            CRISPRHOST.out.crispr_tsv_gz,
-            CRISPRHOST.out.crisprhost_tsv_gz,
-            FUNCTION.out.protein2hash_tsv_gz,
-            FUNCTION.out.protein_faa_gz,
-            FUNCTION.out.bakta_tsv_gz,
-            FUNCTION.out.foldseek_tsv_gz,
-            FUNCTION.out.interproscan_tsv_gz,
-            FUNCTION.out.card_tsv_gz,
-            FUNCTION.out.vfdb_tsv_gz,
-            FUNCTION.out.defensefinder_tsv_gz,
-            FUNCTION.out.pharokka_tsv_gz,
-            FUNCTION.out.phold_tsv_gz,
-            FUNCTION.out.empathi_csv_gz,
-            LIFESTYLE.out.lifestyle_tsv_gz,
-            AAICLUSTER.out.gani_tsv_gz,
-            AAICLUSTER.out.aaicluster_tsv_gz
+            ch_seqhasher_tsv_gz,
+            ch_mapping_tsv_gz,
+            ch_all_unique_fna_gz,
+            ch_new_classify_tsv_gz,
+            ch_new_hqfilter_tsv_gz,
+            ch_new_hcfilter_tsv_gz,
+            ch_genomovars_gani_tsv_gz,
+            ch_genomovars_info_tsv_gz,
+            ch_genomovar_new_reps_fna_gz,
+            ch_genomovar_old_reps_fna_gz,
+            ch_ani_gani_tsv_gz,
+            ch_ani_cluster_info_tsv_gz,
+            ch_ani_new_reps_fna_gz,
+            ch_ani_old_reps_fna_gz,
+            ch_ictv_hits_tsv_gz,
+            ch_taxonomy_tsv_gz,
+            ch_phist_tsv_gz,
+            ch_phisthost_tsv_gz,
+            ch_crispr_tsv_gz,
+            ch_crisprhost_tsv_gz,
+            ch_protein2hash_tsv_gz,
+            ch_protein_faa_gz,
+            ch_bakta_tsv_gz,
+            ch_foldseek_tsv_gz,
+            ch_interproscan_tsv_gz,
+            ch_card_tsv_gz,
+            ch_vfdb_tsv_gz,
+            ch_defensefinder_tsv_gz,
+            ch_pharokka_tsv_gz,
+            ch_phold_tsv_gz,
+            ch_empathi_csv_gz,
+            ch_lifestyle_tsv_gz,
+            ch_aai_normscore_tsv_gz,
+            ch_aai_clusters_tsv_gz
         )
     }
 

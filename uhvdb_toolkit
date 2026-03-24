@@ -94,7 +94,7 @@ fi
 # -----------------------------
 # Cleanup
 # -----------------------------
-nextflow clean -f -before "$( nextflow log -q | tail -n 1 )"
-find "$WORKDIR" -type d -empty -delete
+# nextflow clean -f -before "$( nextflow log -q | tail -n 2 )"
+# find "$WORKDIR" -type d -empty -delete
 # Keep only the last .nextflow.log file
 ls -t .nextflow.log* | tail -n +2 | xargs rm -f

@@ -32,8 +32,16 @@ def parse_args(args=None):
     )
     parser.add_argument(
         "-u",
-        "--uhvdb_metadata",
-        help="Path to the UHVDB metadata TSV file from previous version of UHVDB.",
+        "--uhvdb_classify",
+        help="Path to the UHVDB classify TSV file from previous version of UHVDB.",
+    )
+    parser.add_argument(
+        "--uhvdb_completeness",
+        help="Path to the UHVDB completeness TSV file from previous version of UHVDB.",
+    )
+    parser.add_argument(
+        "--uhvdb_ids",
+        help="Path to the UHVDB IDs file from previous version of UHVDB.",
     )
     parser.add_argument(
         "-s",
@@ -81,22 +89,24 @@ def load_mcl_clusters(mcl, unique):
     return clusters
 
 
-def load_metadata(classify_tsv, completeness, uhvdb_metadata, clusters):
-    if uhvdb_metadata:
-        df = pl.concat([
+def load_metadata(classify_tsv, completeness, uhvdb_classify, uhvdb_completeness, clusters):
+    if uhvdb_classify:
+        classify_df = pl.concat([
             pl.read_csv(classify_tsv, separator='\t', ignore_errors=True),
-            pl.read_csv(uhvdb_metadata, separator='\t', ignore_errors=True)
+            pl.read_csv(uhvdb_classify, separator='\t', ignore_errors=True)
+        ])
+        completeness_df = pl.concat([
+            pl.read_csv(completeness, separator='\t', columns=['uhvdb_id', 'aai_expected_length'], ignore_errors=True),
+            pl.read_csv(uhvdb_completeness, separator='\t', columns=['uhvdb_id', 'aai_expected_length'], ignore_errors=True)
         ])
     else:
-        df = pl.read_csv(classify_tsv, separator='\t', ignore_errors=True)
+        classify_df = pl.read_csv(classify_tsv, separator='\t', ignore_errors=True)
+        completeness_df = pl.read_csv(completeness, separator='\t', columns=['uhvdb_id', 'aai_expected_length'], ignore_errors=True)
     
     mine_report = (
         # load mine report and join with uhvdb metadata
-        df
-            .join(
-                pl.read_csv(completeness, separator='\t', columns=['uhvdb_id', 'aai_expected_length'], ignore_errors=True),
-                how='inner', on='uhvdb_id'
-            )
+        classify_df
+            .join(completeness_df, how='inner', on='uhvdb_id')
             # retain only sequences that are in clusters
             .filter(
                 (pl.col('uhvdb_id').is_in(clusters.keys()))
@@ -129,7 +139,7 @@ def main(args=None):
     clusters = load_mcl_clusters(args.mcl, args.unique)
 
     # load sequence metadata
-    mine_report = load_metadata(args.tsv, args.completeness, args.uhvdb_metadata, clusters)
+    mine_report = load_metadata(args.tsv, args.completeness, args.uhvdb_classify, args.uhvdb_completeness, clusters)
 
     # 1. calculate median length amd size each cluster
     cluster_metrics = (
@@ -197,13 +207,13 @@ def main(args=None):
     cluster_reps[['uhvdb_id']].write_csv(args.output_reps)
     
     # 5.2 Output new vOTU representatives
-    if args.uhvdb_metadata:
-        uhvdb_metadata = pl.read_csv(args.uhvdb_metadata, separator='\t', ignore_errors=True)
+    if args.uhvdb_ids:
+        uhvdb_ids = set(pl.read_csv(args.uhvdb_ids, separator='\t', has_header=False, ignore_errors=True)['column_1'])
         (
         cluster_reps
-            .filter(~pl.col('uhvdb_id').is_in(set(uhvdb_metadata[f'{args.cluster_level}_rep'])))
+            .filter(~pl.col('uhvdb_id').is_in(uhvdb_ids))
             [['uhvdb_id']]
-            .write_csv(args.output_new_reps, separator='\t', has_header=False)
+            .write_csv(args.output_new_reps, separator='\t', include_header=False)
     )
     else:
         cluster_reps[['uhvdb_id']].write_csv(args.output_new_reps)

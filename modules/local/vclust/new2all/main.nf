@@ -57,9 +57,11 @@ process VCLUST_NEW2ALL {
         -o ${meta.id}.vclust_prefilter.txt
 
     ### Align sequences with LZ-ANI
+    zcat ${ref} ${query} > ${meta.id}.combined.fna
+
     lz-ani \\
         all2all \\
-        --in-fasta ${ref} \\
+        --in-fasta ${meta.id}.combined.fna \\
         -o ${meta.id}.ani.tsv \\
         --out-format query,reference,gani,ani,qcov,rcov \\
         -t ${task.cpus} \\
@@ -81,6 +83,6 @@ process VCLUST_NEW2ALL {
         --out-file ${meta.id}.gani_new2all.tsv.gz
 
     ### Cleanup
-    rm -rf ref_kdb.txt query_kdb.txt query_v_ref.csv query_v_ref.dist.csv ${meta.id}.vclust_prefilter.txt
+    rm -rf ref_kdb.txt query_kdb.txt query_v_ref.csv query_v_ref.dist.csv ${meta.id}.vclust_prefilter.txt ${meta.id}.combined.fna
     """
 }

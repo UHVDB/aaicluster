@@ -54,100 +54,54 @@ include { VFDB_DOWNLOAD                 } from '../../../modules/local/vfdb/down
 workflow FUNCTION {
 
     take:
-    virus_fna_gz            // channel: [ [ meta ], virus.split.fna.gz ]
+    virus_fna_gz
 
     main:
 
-    //-------------------------------------------
-    // MODULE: BAKTA_DOWNLOAD
-    // outputs:
-    // - [ [ meta ], "bakta_db/" ]
-    // steps:
-    // - Download bakta's database (script)
-    //--------------------------------------------
+    //
+    // MODULE: Download Bakta database and setup
+    //
     BAKTA_DOWNLOAD()
 
-    //-------------------------------------------
-    // MODULE: BAKTA_GETMOD
-    // outputs:
-    // - [ [ meta ], "bakta_repo/" ]
-    // steps:
-    // - Download modified bakta repo(script)
-    //--------------------------------------------
+    //
+    // MODULE: Download modified Bakta repo
+    //
     BAKTA_GETMOD(params.bakta_mod_url)
 
-    //-------------------------------------------
-    // MODULE: CARD_DOWNLOAD
-    // outputs:
-    // - [ [ meta ], "card_db.dmnd" ]
-    // steps:
-    // - Download CARD proteins (script)
-    // - Create DIAMOND DB (script)
-    // - CLeanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Download CARD and create DIAMOND DB
+    //
     CARD_DOWNLOAD()
 
-    //-------------------------------------------
-    // MODULE: DEFENSEFINDER_UPDATE
-    // outputs:
-    // - [ [ meta ], "defensefinder_db" ]
-    // steps:
-    // - Download DefenseFinder DB (script)
-    // - Fix download (script)
-    //--------------------------------------------
+    //
+    // MODULE: Download DefenseFinder DB and setup
+    //
     DEFENSEFINDER_UPDATE()
 
-    //-------------------------------------------
-    // MODULE: FOLDSEEK_CREATEDB
-    // outputs:
-    // - [ [ meta ], "foldseek_db" ]
-    // steps:
-    // - Create foldseek DB (script)
-    // - Download weights (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Create a FoldSeek database for viral structures
+    //
     ch_virus_structures = channel.fromPath( params.virus_structures ).collect()
     FOLDSEEK_CREATEDB(ch_virus_structures)
 
-    //-------------------------------------------
-    // MODULE: INTERPROSCAN_DOWNLOAD
-    // outputs:
-    // - [ [ meta ], "interproscan_db" ]
-    // steps:
-    // - Download DB (script)
-    // - Check md5sum (script)
-    // - Extract (script)
-    // - Setup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Download InterProScan DB and setup
+    //
     INTERPROSCAN_DOWNLOAD()
 
-    //-------------------------------------------
-    // MODULE: EMPATHI_INSTALL
-    // outputs:
-    // - [ [ meta ], "empathi_models" ]
-    // steps:
-    // - Install git-lfs (script)
-    // - Clone empathi (script)
-    // - Install empathi (script)
-    //--------------------------------------------
+    //
+    // MODULE: Install Empathi and setup models
+    //
     EMPATHI_INSTALL()
 
-    //-------------------------------------------
-    // MODULE: PHAROKKA_INSTALLDATABASES
-    // outputs:
-    // - [ [ meta ], "pharokka_db" ]
-    // steps:
-    // - Download DB (script)
-    //--------------------------------------------
+    //
+    // MODULE: Install Pharokka DBs and setup
+    //
     PHAROKKA_INSTALLDATABASES()
 
-    //-------------------------------------------
-    // MODULE: PHOLD_INSTALL
-    // outputs:
-    // - [ [ meta ], "phold_db" ]
-    // steps:
-    // - Download DB (script)
-    //--------------------------------------------
+    //
+    // MODULE: Install Phold DB
+    //
     PHOLD_INSTALL()
 
     //
@@ -160,18 +114,12 @@ workflow FUNCTION {
     //
     VFDB_DOWNLOAD()
 
-    //-------------------------------------------
-    // MODULE: SEQKIT_SPLIT
-    // inputs:
-    // - [ [ meta ], virus.fna.gz ]
-    // outputs:
-    // - [ [ meta ], [ virus.part_*.fna.gz ... ] ]
-    // steps:
-    // - Split sequences (script)
-    //--------------------------------------------
+    //
+    // MODULE: Split input fasta into smaller chunks for parallel processing
+    //
     SEQKIT_SPLIT2(
         virus_fna_gz,
-        1000
+        params.function_split_size
     )
     ch_split_fna_gz = SEQKIT_SPLIT2.out.fastas_gz
         .map { _meta, fna_gzs -> fna_gzs }
@@ -180,40 +128,20 @@ workflow FUNCTION {
             [ [ id: fna_gz.getBaseName().replace(".fasta", "") ], fna_gz ]
         }
 
-    //-------------------------------------------
-    // MODULE: PYRODIGALGV
-    // inputs:
-    // - [ [ meta ], virus.fna.gz ]
-    // outputs:
-    // - [ [ meta ], [ virus.part_*.pyrodigalgv.tsv.gz ] ]
-    // steps:
-    // - Run pyrodigal-gv (script)
-    // - Convert to TSV (script)
-    // - Compress (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Predict genes with Pyrodigalgv
+    //
     PYRODIGALGV(
         ch_split_fna_gz
     )
 
-    //-------------------------------------------
-    // MODULE: UHVDB_UNIQUEHASH
-    // inputs:
-    // - [ [ meta ], [ virus.part_*.pyrodigalgv.tsv.gz ... ] ]
-    // outputs:
-    // - [ [ meta ], virus.unique.tsv.gz ]
-    // - [ [ meta ], virus.unique.faa.gz ]
-    // steps:
-    // - Concatenate TSVs (script)
-    // - Identify unique hashes (script)
-    // - Write out tsv (script)
-    // - Write out fasta (script)
-    // - Cleanup (script)
-    //-------------------------------------------
-    if ( !file("${params.uhvdb_dir}/protein_hash.tsv.gz").exists() ) {
+    //
+    // MODULE: Extract new unique proteins by hash
+    //
+    if ( !file("${params.uhvdb_dir}/uhvdb_proteinhash.tsv.gz").exists() ) {
         ch_uhvdb_prothash_tsv_gz = channel.of([])
     } else {
-        ch_uhvdb_prothash_tsv_gz = channel.fromPath("${params.uhvdb_dir}/protein_hash.tsv.gz")
+        ch_uhvdb_prothash_tsv_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_proteinhash.tsv.gz")
             .map { tsv_gz -> [ tsv_gz ] }
     }
 
@@ -228,15 +156,9 @@ workflow FUNCTION {
         "${params.output_dir}/${params.new_release_id}_outputs/function/",
     )
 
-    //-------------------------------------------
-    // MODULE: PROTEIN_SEQKIT_SPLIT2
-    // inputs:
-    // - [ [ meta ], virus.unique.faa.gz ]
-    // outputs:
-    // - [ [ meta ], [ virus.part_*.faa.gz ... ] ]
-    // steps:
-    // - Split sequences (script)
-    //--------------------------------------------
+    //
+    // MODULE: Split predicted proteins into smaller chunks for parallel processing
+    //
     PROTEIN_SEQKIT_SPLIT2(
         UHVDB_PROTEINHASH.out.faa_gz,
         100000
@@ -248,20 +170,9 @@ workflow FUNCTION {
             [ [ id: faa_gz.getBaseName().replace(".faa", "") ], faa_gz ]
         }
 
-    //-------------------------------------------
-    // MODULE: BAKTA_PROTEINS
-    // inputs:
-    // - [ [ meta ], virus.unique.part_*.faa.gz ]
-    // outputs:
-    // - [ [ meta ], virus.part_*.tsv.gz ]
-    // - [ [ meta ], virus.part_*.faa.gz ]
-    // - [ [ meta ], virus.part_*.nohit.faa.gz ]
-    // steps:
-    // - Run Bakta (script)
-    // - Identify proteins without hits (script)
-    // - Compress (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Run Bakta proteins module to annotate predicted proteins
+    //
     BAKTA_PROTEINS(
         ch_split_faa_gz,
         BAKTA_DOWNLOAD.out.db.collect(),
@@ -269,68 +180,33 @@ workflow FUNCTION {
         BAKTA_GETMOD.out.bakta_mod.collect()
     )
 
-    //-------------------------------------------
-    // MODULE: FOLDSEEK_CREATEDBPROSTT5
-    // inputs:
-    // - [ [ meta ], virus.unique.part_*.faa.gz ]
-    // outputs:
-    // - [ [ meta ], virus.part_*.3di_db* ]
-    // steps:
-    // - Convert AA to 3Di (script)
-    //--------------------------------------------
+    //
+    // MODULE: Convert AA to 3DI for FoldSeek searching
+    //
     FOLDSEEK_CREATEDBPROSTT5(
         rmEmptyFastAs(BAKTA_PROTEINS.out.faa_gz),
         FOLDSEEK_CREATEDB.out.weights.collect()
     )
 
-    //-------------------------------------------
-    // MODULE: FOLDSEEK_EASYSEARCH
-    // inputs:
-    // - [ [ meta ], virus.part_*.3di_db* ]
-    // - [ foldseek_db ]
-    // outputs:
-    // - [ [ meta ], virus.part_*.3di_db* ]
-    // steps:
-    // - Run foldseek (script)
-    // - Extract no hit proteins (script)
-    // - Compress (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Search predicted proteins against viral structure database with FoldSeek
+    //
     FOLDSEEK_EASYSEARCH(
         FOLDSEEK_CREATEDBPROSTT5.out.db.combine(BAKTA_PROTEINS.out.faa_gz, by:0),
         FOLDSEEK_CREATEDB.out.db.collect()
     )
 
-    //-------------------------------------------
-    // MODULE: INTERPROSCAN
-    // inputs:
-    // - [ [ meta ], virus.unique.part_*.faa.gz ]
-    // - [ interproscan_db ]
-    // outputs:
-    // - [ [ meta ], virus.part_*.3di_db* ]
-    // steps:
-    // - Decompress (script)
-    // - Run InterProScan (script)
-    // - Compress (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Run InterProScan on predicted proteins and annotate with domain information
+    //
     INTERPROSCAN_INTERPROSCAN(
         rmEmptyFastAs(FOLDSEEK_EASYSEARCH.out.faa_gz),
         INTERPROSCAN_DOWNLOAD.out.db.collect()
     )
 
-    //-------------------------------------------
-    // MODULE: DEFENSEFINDER_RUN
-    // inputs:
-    // - [ [ meta ], virus.unique.part_*.faa.gz ]
-    // - [ defensefinder_db ]
-    // outputs:
-    // - [ [ meta ], virus.part_*.systems.tsv.gz ]
-    // steps:
-    // - Run DefenseFinder (script)
-    // - Compress (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Run DefenseFinder on predicted proteins to identify defense systems
+    //
     DEFENSEFINDER_RUN(
         ch_split_faa_gz,
         DEFENSEFINDER_UPDATE.out.db.collect()
@@ -353,136 +229,65 @@ workflow FUNCTION {
     //     ch_split_fna_gz
     // )
 
-    //-------------------------------------------
-    // MODULE: CARD_DIAMOND
-    // inputs:
-    // - [ [ meta ], virus.unique.part_*.faa.gz ]
-    // - [ card.dmnd ]
-    // outputs:
-    // - [ [ meta ], virus.part_*.card.tsv.gz ]
-    // steps:
-    // - Run DIAMOND (script)
-    // - Compress (script)
-    //--------------------------------------------
+    //
+    // MODULE: Run DIAMOND against CARD database to identify AMR genes
+    //
     CARD_DIAMOND(
         ch_split_faa_gz,
         CARD_DOWNLOAD.out.dmnd.collect()
     )
 
-    //-------------------------------------------
-    // MODULE: VFDB_DIAMOND
-    // inputs:
-    // - [ [ meta ], virus.unique.part_*.faa.gz ]
-    // - [ card.dmnd ]
-    // outputs:
-    // - [ [ meta ], virus.part_*.vfdb.tsv.gz ]
-    // steps:
-    // - Run DIAMOND (script)
-    // - Compress (script)
-    //--------------------------------------------
+    //
+    // MODULE: Run DIAMOND against VFDB database to identify virulence factors
+    //
     VFDB_DIAMOND(
         ch_split_faa_gz,
         VFDB_DOWNLOAD.out.dmnd.collect()
     )
 
-    //-------------------------------------------
-    // MODULE: PHAROKKA_PROTEINS
-    // inputs:
-    // - [ [ meta ], virus.unique.part_*.faa.gz ]
-    // - [ pharokka_db ]
-    // outputs:
-    // - [ [ meta ], virus.part_*.pharokka.tsv.gz ]
-    // steps:
-    // - Decompress (script)
-    // - Run DGRscan (script)
-    // - Extract no hit proteins (script)
-    // - Compress (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Run Pharokka to identify PHROGS using HMMs
+    //
     PHAROKKA_PROTEINS(
         ch_split_faa_gz,
         PHAROKKA_INSTALLDATABASES.out.db.collect()
     )
 
-    //-------------------------------------------
-    // MODULE: PHOLD_PREDICT
-    // inputs:
-    // - [ [ meta ], virus.pharokka_nohit.part_*.faa.gz ]
-    // - [ phold_db ]
-    // outputs:
-    // - [ [ meta ], virus.part_*.phold/ ]
-    // steps:
-    // - Decompress (script)
-    // - Run Phold predict (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Convert predicted proteins to 3DI for Phold searching
+    //
     PHOLD_PREDICT(
         PHAROKKA_PROTEINS.out.faa_gz,
         PHOLD_INSTALL.out.db.collect()
     )
 
-    //-------------------------------------------
-    // MODULE: PHOLD_COMPARE
-    // inputs:
-    // - [ [ meta ], virus.part_*.phold/ ]
-    // - [ phold_db ]
-    // outputs:
-    // - [ [ meta ], virus.part_*.phold/ ]
-    // steps:
-    // - Decompress (script)
-    // - Run Phold compare (script)
-    // - Compress (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Identify PHROGs using foldseek
+    //
     PHOLD_COMPARE(
         PHAROKKA_PROTEINS.out.faa_gz.combine(PHOLD_PREDICT.out.predict, by:0),
         PHOLD_INSTALL.out.db.collect()
     )
 
-    //-------------------------------------------
-    // MODULE: EMPATHI_ONLYEMBEDDINGS
-    // inputs:
-    // - [ [ meta ], virus.unique.part_*.faa.gz ]
-    // - [ empathi_db ]
-    // outputs:
-    // - [ [ meta ], virus.part_*.empathi.csv.gz ]
-    // steps:
-    // - Setup (script)
-    // - Run Empathi (script)
-    // - Compress (script)
-    //--------------------------------------------
+    //
+    // MODULE: Convert predicted proteins to embeddings with Empathi and search against Empathi DB
+    //
     EMPATHI_ONLYEMBEDDINGS(
         ch_split_faa_gz,
         EMPATHI_INSTALL.out.models.collect()
     )
 
-    //-------------------------------------------
-    // MODULE: EMPATHI_ONLYEMBEDDINGS
-    // inputs:
-    // - [ [ meta ], virus.part_*.empathi.csv.gz ]
-    // - [ empathi_db ]
-    // outputs:
-    // - [ [ meta ], virus.part_*.empathi.csv.gz ]
-    // steps:
-    // - Decompress (script)
-    // - Run Empathi (script)
-    // - Compress (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Get empathi annotations for predicted proteins based on embedding similarity
+    //
     EMPATHI_EMPATHI(
         EMPATHI_ONLYEMBEDDINGS.out.csv_gz,
         EMPATHI_INSTALL.out.models.collect()
     )
 
-    //-------------------------------------------
-    // MODULE: UHVDB_CATHEADER
-    // inputs:
-    // - [ [ meta ], [ *.tsv.gz ... ] ]
-    // outputs:
-    // - [ [ meta ], uhvdb_*.tsv.gz ]
-    // steps:
-    // - Combine files (script)
-    //--------------------------------------------
+    //
+    // MODULE: Combine output files
+    //
     ch_catheader_input = (
         BAKTA_PROTEINS.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_proteins_bakta' ], tsv_gz, 6, 'tsv.gz' ] }
         // .mix(DGRSCAN.out.txt_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_proteins_dgrscan' ], tsv_gz, 1, 'tsv.gz' ] })
@@ -497,15 +302,9 @@ workflow FUNCTION {
     )
     
 
-    //-------------------------------------------
-    // MODULE: UHVDB_CATHEADER
-    // inputs:
-    // - [ [ meta ], [ *.tsv.gz ... ] ]
-    // outputs:
-    // - [ [ meta ], uhvdb_*.tsv.gz ]
-    // steps:
-    // - Combine files (script)
-    //--------------------------------------------
+    //
+    // MODULE: Combine output files
+    //
     ch_catnoheader_input = (
         PYRODIGALGV.out.fna_gz.map { _meta, fna_gz -> fna_gz }.collect().map { fna_gz -> [ [ id:'new_proteins_pyrodigalgv' ], fna_gz, 'fna.gz' ] }
         .mix(FOLDSEEK_EASYSEARCH.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_proteins_foldseek' ], tsv_gz, 'tsv.gz' ] })

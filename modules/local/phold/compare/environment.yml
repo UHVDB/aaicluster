@@ -2,4 +2,4 @@ channels:
 - conda-forge
 - bioconda
 dependencies:
-- bioconda::phold=1.1.0
+- bioconda::phold=1.2.2

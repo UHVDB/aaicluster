@@ -11,38 +11,20 @@ include { SEQKIT_GREP       } from '../../../modules/local/seqkit/grep'
 workflow PHISTHOST {
 
     take:
-    fna_gz // channel: [ [ meta ], fna.gz ]
+    fna_gz
 
     main:
 
-    //-------------------------------------------
-    // MODULE: PHIST_BUILD
-    // inputs:
-    // - [ [ meta ], virus.fna.gz ]
-    // outputs:
-    // - [ [ meta ], phist_db/ ]
-    // steps:
-    // - Decompress (script)
-    // - Create DB (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Create a phist database from virus sequences
+    //
     PHIST_BUILD(
         fna_gz
     )
 
-    //-------------------------------------------
-    // MODULE: PHIST_ARIA2C
-    // inputs:
-    // - [ [ meta ], virus.fna.gz ]
-    // outputs:
-    // - [ [ meta ], phist_db/ ]
-    // steps:
-    // - Create input file (script)
-    // - Download genomes (script)
-    // - Run phist (script)
-    // - Compress (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Split UHBDB into chunks and run phist against each chunk
+    //
     ch_subdirs = channel
         .fromPath("${params.uhbdb_dir}/**/*.agc", checkIfExists: true)
         .flatten()
@@ -58,22 +40,12 @@ workflow PHISTHOST {
         PHIST_BUILD.out.kdb.first()
     )
 
-    //-------------------------------------------
-    // MODULE: UHVDB_PHISTHOST
-    // inputs:
-    // - [ [ meta ], virus.fna.gz ]
-    // - [ [ meta ], uhvdb_phist.csv.gz ]
-    // outputs:
-    // - [ [ meta ], uhvdb_phisthost.tsv.gz ]
-    // steps:
-    // - Combine files (script)
-    // - Identify consensus host (script)
-    // - Extract no host viruses (script)
-    // - Compress (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Combine results and extract phist host taxonomy
+    //
     UHVDB_PHISTHOST(
-        PHIST_UHBDB.out.csv_gz.map { _meta, csv_gz -> csv_gz }.collect().map { csv_gz -> [ [ id:'new_genomovars' ], csv_gz ] }
+        PHIST_UHBDB.out.csv_gz.map { _meta, csv_gz -> csv_gz }.collect().map { csv_gz -> [ [ id:'new_genomovars' ], csv_gz ] },
+        channel.fromPath(params.uhbdb_dir)
     )
 
     emit:

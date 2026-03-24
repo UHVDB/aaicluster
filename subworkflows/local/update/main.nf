@@ -77,7 +77,7 @@ workflow UPDATE {
     }
 
     ch_uhvdb_unique_fna_gz = uhvdb_unique_fna_gz
-        .map { _meta, fna_gz -> [ [ id:'uhvdb_unique' ], fna_gz, 'fna.gz' ] }
+        .map { _meta, fna_gz -> [ [ id:'uhvdb_unique_reps' ], fna_gz, 'fna.gz' ] }
 
     if ( !file("${params.uhvdb_dir}/uhvdb_classify.tsv.gz").exists() ) {
         ch_uhvdb_classify_tsv_gz = uhvdb_classify_tsv_gz
@@ -109,22 +109,23 @@ workflow UPDATE {
             .map { tsv_gz -> [ [ id:'uhvdb_hcfilter' ], tsv_gz, 1, 'tsv.gz' ] }
     }
 
-    if ( !file("${params.uhvdb_dir}/uhvdb_genomovar_gani.tsv.gz").exists() ) {
+    if ( !file("${params.uhvdb_dir}/uhvdb_genomovars_gani.tsv.gz").exists() ) {
         ch_uhvdb_genomovar_gani_tsv_gz = uhvdb_genomovar_gani_tsv_gz
-            .map { _meta, tsv_gz -> [ [ id:'uhvdb_genomovar_gani' ], tsv_gz, 'tsv.gz' ] }
+            .map { _meta, tsv_gz -> [ [ id:'uhvdb_genomovars_gani' ], tsv_gz, 'tsv.gz' ] }
     } else {
-        ch_uhvdb_genomovar_gani_tsv_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_genomovar_gani.tsv.gz")
+        ch_uhvdb_genomovar_gani_tsv_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_genomovars_gani.tsv.gz")
             .mix(uhvdb_genomovar_gani_tsv_gz.map { _meta, tsv_gz -> tsv_gz })
             .collect()
-            .map { tsv_gz -> [ [ id:'uhvdb_genomovar_gani' ], tsv_gz, 'tsv.gz' ] }
+            .map { tsv_gz -> [ [ id:'uhvdb_genomovars_gani' ], tsv_gz, 'tsv.gz' ] }
     }
 
     ch_uhvdb_genomovar_info_tsv_gz = uhvdb_genomovar_info_tsv_gz
-        .map { _meta, tsv_gz -> [ [ id:'uhvdb_genomovar_info' ], tsv_gz, 1, 'tsv.gz' ] }
+        .map { _meta, tsv_gz -> [ [ id:'uhvdb_genomovars_info' ], tsv_gz, 1, 'tsv.gz' ] }
 
-    ch_uhvdb_genomovar_reps_fna_gz = uhvdb_genomovar_new_reps_fna_gz
-        .mix(uhvdb_genomovar_old_reps_fna_gz)
-        .map { _meta, fna_gz -> [ [ id:'uhvdb_genomovar_reps' ], fna_gz, 'fna.gz' ] }
+    ch_uhvdb_genomovar_reps_fna_gz = uhvdb_genomovar_new_reps_fna_gz.map { _meta, fna_gz -> fna_gz }
+        .mix(uhvdb_genomovar_old_reps_fna_gz.map { _meta, fna_gz -> fna_gz })
+        .collect()
+        .map { fna_gz -> [ [ id:'uhvdb_genomovars_reps' ], fna_gz, 'fna.gz' ] }
 
     if ( !file("${params.uhvdb_dir}/uhvdb_species_gani.tsv.gz").exists() ) {
         ch_uhvdb_species_gani_tsv_gz = uhvdb_species_gani_tsv_gz
@@ -139,9 +140,10 @@ workflow UPDATE {
     ch_uhvdb_species_info_tsv_gz = uhvdb_species_info_tsv_gz
         .map { _meta, tsv_gz -> [ [ id:'uhvdb_species_info' ], tsv_gz, 1, 'tsv.gz' ] }
 
-    ch_uhvdb_species_reps_fna_gz = uhvdb_species_new_reps_fna_gz
-        .mix(uhvdb_species_old_reps_fna_gz)
-        .map { _meta, fna_gz -> [ [ id:'uhvdb_species_reps' ], fna_gz, 'fna.gz' ] }
+    ch_uhvdb_species_reps_fna_gz = uhvdb_species_new_reps_fna_gz.map { _meta, fna_gz -> fna_gz }
+        .mix(uhvdb_species_old_reps_fna_gz.map { _meta, fna_gz -> fna_gz })
+        .collect()
+        .map { fna_gz -> [ [ id:'uhvdb_species_reps' ], fna_gz, 'fna.gz' ] }
 
     if ( !file("${params.uhvdb_dir}/uhvdb_ictv_hits.tsv.gz").exists() ) {
         ch_uhvdb_ictv_proteinsimilarity_tsv_gz = uhvdb_ictv_hits_tsv_gz
@@ -153,8 +155,15 @@ workflow UPDATE {
             .map { tsv_gz -> [ [ id:'uhvdb_ictv_proteinsimilarity' ], tsv_gz, 'tsv.gz' ] }
     }
 
-    ch_uhvdb_ictv_taxonomy_tsv_gz = uhvdb_taxonomy_tsv_gz
-        .map { _meta, tsv_gz -> [ [ id:'uhvdb_ictv_taxonomy' ], tsv_gz, 1, 'tsv.gz' ] }
+    if ( !file("${params.uhvdb_dir}/uhvdb_ictv_taxonomy.tsv.gz").exists() ) {
+        ch_uhvdb_ictv_taxonomy_tsv_gz = uhvdb_taxonomy_tsv_gz
+            .map { _meta, tsv_gz -> [ [ id:'uhvdb_ictv_taxonomy' ], tsv_gz, 1, 'tsv.gz' ] }
+    } else {
+        ch_uhvdb_ictv_taxonomy_tsv_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_ictv_taxonomy.tsv.gz")
+            .mix(uhvdb_taxonomy_tsv_gz.map { _meta, tsv_gz -> tsv_gz })
+            .collect()
+            .map { tsv_gz -> [ [ id:'uhvdb_ictv_taxonomy' ], tsv_gz, 1, 'tsv.gz' ] }
+    }
 
     if ( !file("${params.uhvdb_dir}/uhvdb_phist.tsv.gz").exists() ) {
         ch_uhvdb_phist_tsv_gz = uhvdb_phist_tsv_gz
@@ -201,12 +210,12 @@ workflow UPDATE {
 
     if ( !file("${params.uhvdb_dir}/uhvdb_protein.faa.gz").exists() ) {
         ch_uhvdb_protein_faa_gz = uhvdb_protein_faa_gz
-            .map { _meta, faa_gz -> [ [ id:'uhvdb_protein_faa' ], faa_gz, 'faa.gz' ] }
+            .map { _meta, faa_gz -> [ [ id:'uhvdb_protein' ], faa_gz, 'faa.gz' ] }
     } else {
         ch_uhvdb_protein_faa_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_protein.faa.gz")
             .mix(uhvdb_protein_faa_gz.map { _meta, faa_gz -> faa_gz })
             .collect()
-            .map { faa_gz -> [ [ id:'uhvdb_protein_faa' ], faa_gz, 'faa.gz' ] }
+            .map { faa_gz -> [ [ id:'uhvdb_protein' ], faa_gz, 'faa.gz' ] }
     }
 
     if ( !file("${params.uhvdb_dir}/uhvdb_bakta.tsv.gz").exists() ) {
@@ -307,6 +316,7 @@ workflow UPDATE {
             .mix(uhvdb_lifestyle_tsv_gz.map { _meta, tsv_gz -> tsv_gz })
             .collect()
             .map { tsv_gz -> [ [ id:'uhvdb_lifestyle' ], tsv_gz, 1, 'tsv.gz' ] }
+            .view()
     }
 
     if ( !file("${params.uhvdb_dir}/uhvdb_aaicluster_gani.tsv.gz").exists() ) {

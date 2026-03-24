@@ -31,6 +31,7 @@ include { PROTEINSIMILARITY_NORMSCORE   } from '../../../modules/local/proteinsi
 include { SEQKIT_SPLIT2                 } from '../../../modules/local/seqkit/split2'
 include { UHVDB_CATNOHEADER             } from '../../../modules/local/uhvdb/catnoheader'
 include { UHVDB_AAICLUSTER              } from '../../../modules/local/uhvdb/aaicluster'
+include { UHVDB_REPGRAPH                } from '../../../modules/local/uhvdb/repsgraph'
 
 
 // SUBWORKFLOWS
@@ -41,27 +42,16 @@ include { MCLCLUSTER as MCLCLUSTER_SUBGENUS     } from '../../../subworkflows/lo
 workflow AAICLUSTER {
 
     take:
-    species_reps_fna_gz
+    new_species_reps_fna_gz
+    old_species_reps_fna_gz
 
     main:
 
-    if ( file("${params.uhvdb_dir}/species_reps.faa.gz").exists() ) {
-        ch_uhvdb_species_reps_faa_gz = channel.fromPath("${params.uhvdb_dir}/species_reps.faa.gz")
-    } else {
-        ch_uhvdb_species_reps_faa_gz = channel.empty()
-    }
-
-    //-------------------------------------------
-    // MODULE: SEQKIT_SPLIT
-    // inputs:
-    // - [ [ meta ], species_reps.fna.gz ]
-    // outputs:
-    // - [ [ meta ], [ species_reps.part_*.fna.gz ... ] ]
-    // steps:
-    // - Split fasta into chunks (script)
-    //--------------------------------------------
+    //
+    // MODULE: Split virus genomes into smaller chunks for more efficient mapping
+    //
     SEQKIT_SPLIT2(
-        species_reps_fna_gz,
+        new_species_reps_fna_gz,
         params.aaicluster_split_size
     )
     ch_split_viruses_fna_gz = SEQKIT_SPLIT2.out.fastas_gz
@@ -71,134 +61,86 @@ workflow AAICLUSTER {
             [ [ id: fna_gz.getBaseName().replace(".fna", "") ], fna_gz ]
         }
 
-    //-------------------------------------------
-    // MODULE: DIAMOND_MAKENEWDB
-    // inputs:
-    // - [ [ meta ], species_reps.fna.gz ]
-    // outputs:
-    // - [ [ meta ], species_reps.dmnd ]
-    // steps:
-    // - Convert FNA to FAA (script)
-    // - Create DIAMOND database (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Make a DIAMOND database from new species representatives
+    //
     DIAMOND_MAKENEWDB(
-        species_reps_fna_gz
+        new_species_reps_fna_gz
     )
 
-    //-------------------------------------------
-    // MODULE: DIAMOND_MAKEOLDDB
-    // inputs:
-    // - [ [ meta ], uhvdb_species_reps.faa.gz ]
-    // outputs:
-    // - [ [ meta ], uhvdb_species_reps.dmnd ]
-    // steps:
-    // - Convert FNA to FAA (script)
-    // - Create DIAMOND database (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Make a DIAMOND database from old species representatives
+    //
     DIAMOND_MAKEOLDDB(
-        ch_uhvdb_species_reps_faa_gz
+        old_species_reps_fna_gz
     )
 
-    //-------------------------------------------
-    // MODULE: DIAMOND_NEWBLASTP
-    // inputs:
-    // - [ [ meta ], species_reps.part_*.fna.gz ]
-    // - [ [ meta ], species_reps.dmnd ]
-    // outputs:
-    // - [ [ meta ], species_reps.part_*.blastp.tsv.gz ]
-    // - [ [ meta ], species_reps.part_*.faa.gz ]
-    // steps:
-    // - Convert FNA to FAA (script)
-    // - Run DIAMOND (script)
-    // - Compress (script)
-    //--------------------------------------------
+    //
+    // MODULE: Align new reps to each other
+    //
     ch_diamond_blastp_input = ch_split_viruses_fna_gz
         .combine(DIAMOND_MAKENEWDB.out.dmnd.map { _meta, dmnd -> [ dmnd ] })
     DIAMOND_NEWBLASTP(
         ch_diamond_blastp_input
     )
 
-    //-------------------------------------------
-    // MODULE: DIAMOND_OLDBLASTP
-    // inputs:
-    // - [ [ meta ], species_reps.part_*.fna.gz ]
-    // - [ [ meta ], uhvdb_species_reps.dmnd ]
-    // outputs:
-    // - [ [ meta ], species_reps.part_*.blastp.tsv.gz ]
-    // - [ [ meta ], species_reps.part_*.faa.gz ]
-    // steps:
-    // - Convert FNA to FAA (script)
-    // - Run DIAMOND (script)
-    // - Compress (script)
-    //--------------------------------------------
-    ch_diamond_blastp_input = DIAMOND_NEWBLASTP.out.faa_gz
-        .combine(DIAMOND_MAKEOLDDB.out.dmnd)
+    //
+    // MODULE: Align new reps to old reps
+    //
+    ch_diamond_blastp_input = DIAMOND_NEWBLASTP.out.faa_gz.map { meta, dmnd -> [ [ id: meta.id + "_old" ], dmnd ] }
+        .combine(DIAMOND_MAKEOLDDB.out.dmnd.map { _meta, dmnd -> [ dmnd ] })
     DIAMOND_OLDBLASTP(
         ch_diamond_blastp_input
     )
 
-    //-------------------------------------------
-    // MODULE: DIAMOND_BLASTPSELF
-    // inputs:
-    // - [ [ meta ], species_reps.part_*.faa.gz ]
-    // outputs:
-    // - [ [ meta ],  species_reps.part_*.blastpself.tsv.gz ]
-    // steps:
-    // - Make self DB (script)
-    // - Align to self (script)
-    // - Compress (script)
-    // - Cleanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Align new reps to self
+    //
     DIAMOND_BLASTPSELF(
         DIAMOND_NEWBLASTP.out.faa_gz
     )
 
-    //-------------------------------------------
-    // MODULE: PROTEINSIMILARITY_SELFSCORE
-    // inputs:
-    // - [ [ meta ], species_reps.part_*.blastpself.tsv.gz ]
-    // outputs:
-    // - [ [ meta ], species_reps.part_*.selfscore.tsv.gz ]
-    // steps:
-    // - Calculate self score (script)
-    // - Compress (script)
-    //--------------------------------------------
+    //
+    // MODULE: Calculate self score
+    //
     PROTEINSIMILARITY_SELFSCORE(
         DIAMOND_BLASTPSELF.out.tsv_gz
     )
 
-    //-------------------------------------------
-    // MODULE: PROTEINSIMILARITY_NORMSCORE
-    // inputs:
-    // - [ [ meta ], species_reps.part_*.selfscore.tsv.gz, species_reps.part_*.blastp.tsv.gz ]
-    // outputs:
-    // - [ [ meta ], species_reps.part_*.normscore.tsv.gz ]
-    // steps:
-    // - Calculate normalized score (script)
-    // - Compress (script)
-    //--------------------------------------------
+    //
+    // MODULE: Calculate normalized similarity score
+    //
     ch_normscore_input = PROTEINSIMILARITY_SELFSCORE.out.tsv_gz
         .combine(DIAMOND_NEWBLASTP.out.tsv_gz, by:0)
         .mix(
             PROTEINSIMILARITY_SELFSCORE.out.tsv_gz
-                .combine(DIAMOND_OLDBLASTP.out.tsv_gz, by:0)
+                .combine(DIAMOND_OLDBLASTP.out.tsv_gz.map { meta, tsv_gz -> [ [ id: meta.id.toString().replace("_old", "") ], tsv_gz ] }, by:0)
+                .map { meta, selfscore_tsv_gz, blastp_tsv_gz -> [ [ id: meta.id + "_old" ], selfscore_tsv_gz, blastp_tsv_gz ] }
         )
+
     PROTEINSIMILARITY_NORMSCORE(
         ch_normscore_input
     )
 
-    //-------------------------------------------
-    // MODULE: UHVDB_CATNOHEADER
-    // inputs:
-    // - [ [ meta ], [ norm_score.part_*.tsv.gz ... ] ]
-    // outputs:
-    // - [ [ meta ], aaicluster.tsv.gz ]
-    // steps:
-    // - Combine files (script)
-    //--------------------------------------------
+    //
+    // MODULE: Combine normalized similarity scores across all chunks
+    //
+    ch_uhvdb_new_rep_graph = channel.empty()
+    if ( file("${params.uhvdb_dir}/uhvdb_aaicluster_gani.tsv.gz").exists() ) {
+        ch_uhvdb_gani_tsv_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_aaicluster_gani.tsv.gz")
+
+        //
+        // MODULE: Filter graph to contain only new reps
+        //
+        UHVDB_REPGRAPH(
+            new_species_reps_fna_gz.combine(old_species_reps_fna_gz.map { _meta, fna_gz -> [ fna_gz ] }),
+            ch_uhvdb_gani_tsv_gz
+        )
+        ch_uhvdb_new_rep_graph = UHVDB_REPGRAPH.out.gani_gz.map { tsv_gz -> [ [ id:'uhvdb_new_rep_graph' ], tsv_gz ] }
+    }
+
     ch_catnoheader_input = PROTEINSIMILARITY_NORMSCORE.out.tsv_gz
+        .mix(ch_uhvdb_new_rep_graph)
         .map { _meta, tsv_gz -> [ tsv_gz ] }
         .collect()
         .map { tsv_gz -> [ [ id:'hq_hc_species_proteinsimilarity' ], tsv_gz, 'tsv.gz' ] }
@@ -206,34 +148,19 @@ workflow AAICLUSTER {
         ch_catnoheader_input,
         "${params.output_dir}/${params.new_release_id}_outputs/aaicluster/"
     )
+    ch_mcl_input = UHVDB_CATNOHEADER.out.combined.map { _meta, tsv_gz -> [ [ id:'family' ], tsv_gz ] }
 
 
-    //-------------------------------------------
-    // MODULE: MCL
-    // inputs:
-    // - [ [ meta ], aaicluster.pruned.tsv.gz ]
-    // outputs:
-    // - [ [ meta ], aaicluster.mcl.gz ]
-    // steps:
-    // - Decompress (script)
-    // - Run MCL (script)
-    //--------------------------------------------
+    //
+    // MODULE: Cluster all reps using MCL
+    //
     MCL(
-        UHVDB_CATNOHEADER.out.combined.map { _meta, tsv_gz -> [ [ id:'family' ], tsv_gz ] }
+        ch_mcl_input
     )
 
-    //-------------------------------------------
-    // SUBWORKFLOW: MCLCLUSTER_SUBFAMILY
-    // inputs:
-    // - [ [ meta ], aaicluster.pruned.tsv.gz ]
-    // - [ [ meta ], aaicluster.mcl.gz ]
-    // - similarity_threshold
-    // outputs:
-    // - [ [ meta ], aaicluster.mcl.gz ]
-    // steps:
-    // - UHVDB_PRUNE (module)
-    // - MCL (script)
-    //--------------------------------------------
+    //
+    // SUBWORKFLOW: CLUSTER MCL output into subfamily clusters
+    //
     ch_mcl_subfamily_input = rmEmptyTsvs(UHVDB_CATNOHEADER.out.combined).map { _meta, tsv_gz -> [ [ id: 'subfamily' ], tsv_gz ] }
         .combine(MCL.out.mcl_gz.map { _meta, mcl_gz -> [ mcl_gz ] })
     MCLCLUSTER_SUBFAMILY(
@@ -241,18 +168,9 @@ workflow AAICLUSTER {
         32.0
     )
 
-    //-------------------------------------------
-    // SUBWORKFLOW: MCLCLUSTER_GENUS
-    // inputs:
-    // - [ [ meta ], aaicluster.pruned.tsv.gz ]
-    // - [ [ meta ], aaicluster.mcl.gz ]
-    // - similarity_threshold
-    // outputs:
-    // - [ [ meta ], aaicluster.mcl.gz ]
-    // steps:
-    // - UHVDB_PRUNE (module)
-    // - MCL (script)
-    //--------------------------------------------
+    //
+    // SUBWORKFLOW: CLUSTER MCL output into genus clusters
+    //
     ch_mcl_genus_input = rmEmptyTsvs(MCLCLUSTER_SUBFAMILY.out.tsv_gz).map { _meta, tsv_gz -> [ [ id: 'genus' ], tsv_gz ] }
         .combine(MCLCLUSTER_SUBFAMILY.out.mcl_gz.map { _meta, mcl_gz -> [ mcl_gz ] })
     MCLCLUSTER_GENUS(
@@ -260,18 +178,9 @@ workflow AAICLUSTER {
         65.0
     )
 
-    //-------------------------------------------
-    // SUBWORKFLOW: MCLCLUSTER_SUBGENUS
-    // inputs:
-    // - [ [ meta ], aaicluster.pruned.tsv.gz ]
-    // - [ [ meta ], aaicluster.mcl.gz ]
-    // - similarity_threshold
-    // outputs:
-    // - [ [ meta ], aaicluster.mcl.gz ]
-    // steps:
-    // - UHVDB_PRUNE (module)
-    // - MCL (script)
-    //--------------------------------------------
+    //
+    // SUBWORKFLOW: CLUSTER MCL output into subgenus clusters
+    //
     ch_mcl_subgenus_input = rmEmptyTsvs(MCLCLUSTER_GENUS.out.tsv_gz).map { _meta, tsv_gz -> [ [ id: 'subgenus' ], tsv_gz ] }
         .combine(MCLCLUSTER_GENUS.out.mcl_gz.map { _meta, mcl_gz -> [ mcl_gz ] })
     MCLCLUSTER_SUBGENUS(
@@ -288,10 +197,12 @@ workflow AAICLUSTER {
     ch_subgenus_mcl_gz = MCLCLUSTER_SUBGENUS.out.mcl_gz
         .ifEmpty { [ [ id: 'subgenus' ], [] ] }
 
-    // MODULE: UHVDB_AAICLUSTER
-    // Create a genome-to-AAIcluster mapping file
+    //
+    // MODULE: Create a cluster file for AAI clusters
+    //
     UHVDB_AAICLUSTER(
-        species_reps_fna_gz.map { _meta, fna_gz -> [ [ id:'hq_hc_species_aai_clusters' ], fna_gz ] },
+        new_species_reps_fna_gz.map { _meta, fna_gz -> [ [ id:'hq_hc_species_aai_clusters' ], fna_gz ] },
+        old_species_reps_fna_gz,
         MCL.out.mcl_gz,
         ch_subfamily_mcl_gz,
         ch_genus_mcl_gz,
@@ -300,6 +211,6 @@ workflow AAICLUSTER {
     )
 
     emit:
-    gani_tsv_gz         = UHVDB_CATNOHEADER.out.combined
-    aaicluster_tsv_gz   = UHVDB_AAICLUSTER.out.tsv_gz
+    normscore_tsv_gz    = UHVDB_CATNOHEADER.out.combined
+    clusters_tsv_gz     = UHVDB_AAICLUSTER.out.tsv_gz
 }

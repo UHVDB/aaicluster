@@ -3,7 +3,7 @@ process MEGAHIT {
     label 'process_high'
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/59/598ce470de069c60c8f0abeac848ff2f9faf2f4b4a3f83f42ff17136abc2d0e4/data"
     // Singularity: https://wave.seqera.io/view/builds/bd-1d9be53c041f466d_1?_gl=1*hw8qg5*_gcl_au*NjY1ODA2Mjk0LjE3NjM0ODUwMTIuMTQxNjI4MTE1Ny4xNzY2NTMzMzE5LjE3NjY1MzMzMTk.
-    storeDir "${params.output_dir}/${params.new_release_id}_outputs/assemble/"
+    publishDir "${params.output_dir}/${params.new_release_id}_outputs/assemble/", mode: 'copy', overwrite: true
 
     input:
     tuple val(meta), path(spring)

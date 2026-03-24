@@ -53,33 +53,16 @@ workflow TAXONOMY {
 
     // Prepare ICTV DIAMOND database
     if (!vmr_dmnd) {
-        //-------------------------------------------
-        // SUBWORKFLOW: ICTV_VMRTOFASTA
-        // inputs:
-        // - [ "ictv_vmr.xlsx" ]
-        // outputs:
-        // - [ ictv_vmr.fna.gz ]
-        // steps:
-        // - Process VMR (script)
-        // - Download VMR FNA (script)
-        // - Compress (script)
-        // - Cleanup (script)
-        //-------------------------------------------
+        //
+        // MODULE: Create a fasta file of ICTV VMR sequences from the provided Excel file (script)∂
+        //
         ICTV_VMRTOFASTA(
             ch_ictv_vmr
         )
 
-        //-------------------------------------------
-        // SUBWORKFLOW: DIAMOND_MAKEDB
-        // inputs:
-        // - [ ictv_vmr.fna.gz ]
-        // outputs:
-        // - [ [ meta ], ictv_vmr.dmnd]
-        // steps:
-        // - Convert FNA to FAA (script)
-        // - Create DIAMOND DB (script)
-        // - Cleanup (script)
-        //-------------------------------------------
+        //
+        // MODULE: Predict genes and make a DIAMOND database from the ICTV VMR fasta file
+        //
         DIAMOND_MAKEDB(
             ICTV_VMRTOFASTA.out.fna_gz
         )
@@ -91,95 +74,47 @@ workflow TAXONOMY {
             }
     }
 
-    //-------------------------------------------
-    // SUBWORKFLOW: DIAMOND_BLASTP
-    // inputs:
-    // - [ [ meta ], virus.part_*.fna.gz ]
-    // outputs:
-    // - [ [ meta ], virus.diamond_blastp.part_*.tsv.gz ]
-    // - [ [ meta ], virus.pyrodigalgv.part_*.faa.gz ]
-    // steps:
-    // - Convert FNA to FAA (script)
-    // - Run DIAMOND (script)
-    // - Compress (script)
-    //-------------------------------------------
+    //
+    // SUBWORKFLOW: Predict genes and align to ICTV VMRs with DIAMOND BLASTP (script)∂
+    //
     DIAMOND_BLASTP(
         ch_split_fna_gz.combine(ch_vmr_dmnd.map { _meta, dmnd -> dmnd }),
     )
 
-    //-------------------------------------------
-    // SUBWORKFLOW: DIAMOND_BLASTPSELF
-    // inputs:
-    //  - [ [ meta ], virus.pyrodigalgv.part_*.faa.gz ]
-    // outputs:
-    // - [ [ meta ], virus.diamond_self.part_*.tsv.gz]
-    // steps:
-    // - Make self DB (script)
-    // - Run DIAMOND (script)
-    // - Compress (script)
-    // - Cleanup (script)
-    //-------------------------------------------
+    //
+    // SUBWORKFLOW: Align to self with DIAMOND BLASTP
+    //
     DIAMOND_BLASTPSELF(
         DIAMOND_BLASTP.out.faa_gz
     )
 
-    //-------------------------------------------
-    // SUBWORKFLOW: PROTEINSIMILARITY_SELFSCORE
-    // inputs:
-    //  - [ [ meta ], virus.diamond_self.part_*.tsv.gz]
-    // outputs:
-    // - [ [ meta ], virus.selfscore.part_*.tsv.gz]
-    // steps:
-    // - Calculate self score (script)
-    // - Compress (script)
-    //-------------------------------------------
+    //
+    // SUBWORKFLOW: Calculate self-score using summed bitscores
+    //
     PROTEINSIMILARITY_SELFSCORE(
         DIAMOND_BLASTPSELF.out.tsv_gz
     )
 
-    //-------------------------------------------
-    // SUBWORKFLOW: PROTEINSIMILARITY_NORMSCORE
-    // inputs:
-    //  - [ [ meta ], virus.diamond_self.part_*.tsv.gz, virus.diamond_blastp.part_*.tsv.gz ]
-    // outputs:
-    // - [ [ meta ], virus.normscore.part_*.tsv.gz]
-    // steps:
-    // - Calculate normalized bitscore (script)
-    // - Compress (script)
-    //-------------------------------------------
+    //
+    // SUBWORKFLOW: Calculate normalized score by dividing summed bitscore to ICTV VMRs by self-score∂
+    //
     ch_normscore_input = PROTEINSIMILARITY_SELFSCORE.out.tsv_gz.combine(DIAMOND_BLASTP.out.tsv_gz, by:0)
     PROTEINSIMILARITY_NORMSCORE(
         ch_normscore_input
     )
 
-    //-------------------------------------------
-    // MODULE: UHVDB_CATHEADER
-    // inputs:
-    // - [ [ meta ], virus.normscore.part_*.tsv.gz]
-    // outputs:
-    // - [ [ meta ], normscore.tsv.gz ]
-    // steps:
-    // - Print header line (script)
-    // - Print non-header lines (script)
-    // - Compress (script)
-    //--------------------------------------------
+    //
+    // MODULE: Combine normalized scores
+    //
     ch_catheader_input = PROTEINSIMILARITY_NORMSCORE.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_genomovars_ictv_normscore' ], tsv_gz, 1, 'tsv.gz' ] }
     UHVDB_CATHEADER(
         ch_catheader_input,
         "${params.output_dir}/${params.new_release_id}_outputs/taxonomy"
     )
 
-    //-------------------------------------------
-    // MODULE: UHVDB_TAXONOMY
-    // inputs:
-    // - [ [ meta ], normscore.tsv.gz ]
-    // - [ [ meta ], classify.tsv.gz ]
-    // outputs:
-    // - [ [ meta ], taxonomy.tsv.gz ]
-    // steps:
-    // - Assign taxonomy (script)
-    // - Compress (script)
-    //--------------------------------------------
+    //
+    // MODULE: Assign taxonomy to UHVDB sequences based on normalized scores and ICTV VMR taxonomy
+    //
     UHVDB_TAXONOMY(
         UHVDB_CATHEADER.out.combined.map { _meta, tsv_gz -> [ [ id:'new_genomovars_ictv_taxonomy' ], tsv_gz ] },
         classify_tsv_gz,
@@ -189,5 +124,4 @@ workflow TAXONOMY {
     emit:
     taxonomy_tsv_gz     = UHVDB_TAXONOMY.out.tsv_gz
     ictv_hits_tsv_gz    = UHVDB_CATHEADER.out.combined
-
 }

@@ -7,6 +7,32 @@ import sys
 import polars as pl
 
 
+def _empty_metadata_df():
+    return pl.DataFrame({
+        'genome_id': pl.Series([], dtype=pl.String),
+        'taxonomy': pl.Series([], dtype=pl.String),
+        'cluster': pl.Series([], dtype=pl.String),
+    })
+
+
+def _empty_phist_input_df():
+    return pl.DataFrame({
+        'Target id': pl.Series([], dtype=pl.String),
+        'Genome': pl.Series([], dtype=pl.String),
+        'Containment': pl.Series([], dtype=pl.Float64),
+    })
+
+
+def _empty_phisthost_df():
+    return pl.DataFrame({
+        'uhvdb_id': pl.Series([], dtype=pl.String),
+        'total_connections': pl.Series([], dtype=pl.UInt32),
+        'rank': pl.Series([], dtype=pl.String),
+        'agreement': pl.Series([], dtype=pl.Float64),
+        'consensus_taxonomy': pl.Series([], dtype=pl.String),
+    })
+
+
 def _extract_rank_token(taxonomy, rank):
     if taxonomy is None:
         return None
@@ -87,15 +113,25 @@ def main(args=None):
     meta_df_lst = []
     for file in glob.glob(args.uhbdb_dir + "/*/*/*.metadata.tsv.gz"):
         # load host info
-        df = pl.read_csv(
-            file, separator='\t'
-        )
+        try:
+            df = pl.read_csv(file, separator='\t')
+        except pl.exceptions.NoDataError:
+            continue
+
         if len(df.columns) == 15:
             df = df.with_columns([
                 pl.col('genome_id').alias('cluster')
             ])
         meta_df_lst.append(df)
-    metadata = pl.concat(meta_df_lst)
+
+    if meta_df_lst:
+        metadata = pl.concat(meta_df_lst, how='diagonal_relaxed')
+        if 'genome_id' not in metadata.columns:
+            metadata = metadata.with_columns(pl.lit(None).cast(pl.String).alias('genome_id'))
+        if 'taxonomy' not in metadata.columns:
+            metadata = metadata.with_columns(pl.lit(None).cast(pl.String).alias('taxonomy'))
+    else:
+        metadata = _empty_metadata_df()
 
     # load phist output
     virus_dict = {}
@@ -119,7 +155,8 @@ def main(args=None):
                         continue
                     # print(hit.split(':'))
                     index, perc_kmers = hit.split(':')
-                    if float(perc_kmers) >= 0.2:
+                    perc_kmers = float(perc_kmers)
+                    if perc_kmers >= 0.2:
                         phist_lst.append({
                             'Target id': virus_dict[int(index)-1],
                             'Genome': genome_id,
@@ -131,12 +168,18 @@ def main(args=None):
             if line_num % 1000000 == 0:
                 print(f'Processed {line_num} lines')
 
+    phist_input_df = pl.DataFrame(phist_lst) if phist_lst else _empty_phist_input_df()
+
     phist_hits = (
-        pl.DataFrame(phist_lst)
+        phist_input_df
             .join(metadata, left_on='Genome', right_on='genome_id', how='inner')
             .rename({'Target id': 'uhvdb_id'})
     )
     phist_hits.write_csv(args.output + '_phist.tsv', separator='\t')
+
+    if phist_hits.height == 0 or 'taxonomy' not in phist_hits.columns:
+        _empty_phisthost_df().write_csv(args.output + '_phisthost.tsv', separator='\t')
+        return 0
 
     phist_host = (
         phist_hits
@@ -163,6 +206,7 @@ def main(args=None):
 
     )
     phist_host.write_csv(args.output + '_phisthost.tsv', separator='\t')
+    return 0
 
 if __name__ == "__main__":
     sys.exit(main())
