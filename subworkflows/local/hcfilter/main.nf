@@ -45,7 +45,7 @@ workflow HCFILTER {
     if ( file(hcfilter_tsv_gz_path).exists() && file(hq_hc_viruses_fna_gz_path).exists() ) {
         log.warn "Output files already exist. Skipping HCFILTER workflow."
     
-        ch_hqfilter_tsv_gz     = channel.fromPath(hcfilter_tsv_gz_path).map { tsv_gz -> [ [ id:"new_hqfilter" ], tsv_gz ] }
+        ch_hcfilter_tsv_gz     = channel.fromPath(hcfilter_tsv_gz_path).map { tsv_gz -> [ [ id:"new_hqfilter" ], tsv_gz ] }
         ch_hq_hc_viruses_fna_gz   = channel.fromPath(hq_hc_viruses_fna_gz_path).map { fna_file -> [ [ id:"new_hq_hc_viruses" ], fna_file ] }
     } else {
 
