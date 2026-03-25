@@ -20,6 +20,7 @@ def rmEmptyFastAs(ch_fastas) {
 }
 
 // MODULES
+include { SYLPH_SKETCH          } from '../../../modules/local/sylph/sketch'
 include { UHVDB_CATHEADER       } from '../../../modules/local/uhvdb/catheader'
 include { UHVDB_CATNOHEADER     } from '../../../modules/local/uhvdb/catnoheader'
 
@@ -316,7 +317,6 @@ workflow UPDATE {
             .mix(uhvdb_lifestyle_tsv_gz.map { _meta, tsv_gz -> tsv_gz })
             .collect()
             .map { tsv_gz -> [ [ id:'uhvdb_lifestyle' ], tsv_gz, 1, 'tsv.gz' ] }
-            .view()
     }
 
     if ( !file("${params.uhvdb_dir}/uhvdb_aaicluster_gani.tsv.gz").exists() ) {
@@ -333,16 +333,9 @@ workflow UPDATE {
         .map { _meta, tsv_gz -> [ [ id:'uhvdb_aaicluster' ], tsv_gz, 1, 'tsv.gz' ] }
 
 
-    //-------------------------------------------
-    // MODULE: UHVDB_CATNOHEADER
-    // inputs:
-    // - [ [ meta ], [ uhvdb_mq_plus_virus.fna.gz new_mq_plus.fna.gz ] ]
-    // - [ storeDir ]
-    // outputs:
-    // - [ [ meta ], uhvdb_mq_plus_virus.fna.gz ]
-    // steps:
-    // - Combine files (script)
-    //--------------------------------------------
+    //
+    // MODULE: Combine inputs without a header
+    //
     ch_catnoheader_input = ch_uhvdb_unique_fna_gz
         .mix(ch_uhvdb_genomovar_gani_tsv_gz)
         .mix(ch_uhvdb_genomovar_reps_fna_gz)
@@ -360,15 +353,9 @@ workflow UPDATE {
         "${params.output_dir}/uhvdb_${params.new_release_id}/"
     )
 
-    //-------------------------------------------
-    // MODULE: UHVDB_CATHEADER
-    // inputs:
-    // - [ [ meta ], [ *.${suffix} ... ] ]
-    // outputs:
-    // - [ [ meta ], ${meta.id}.${suffix} ]
-    // steps:
-    // - Combine files (script)
-    //--------------------------------------------
+    //
+    // MODULE: Combine inputs having no header
+    //
     ch_catheader_input = ch_uhvdb_seqhasher_tsv_gz
         .mix(ch_uhvdb_mapping_tsv_gz)
         .mix(ch_uhvdb_classify_tsv_gz)
@@ -394,7 +381,12 @@ workflow UPDATE {
         "${params.output_dir}/uhvdb_${params.new_release_id}/"
     )
 
-    // emit:
-    
+    SYLPH_SKETCH(
+        UHVDB_CATNOHEADER.out.combined.filter { meta, _fna_gz -> meta.id == 'uhvdb_species_reps' || meta.id == 'uhvdb_genomovars_reps' }
+    )
+
+    emit:
+    species_reps_syldb = SYLPH_SKETCH.out.syldb.filter { meta, _syldb -> meta.id == 'uhvdb_species_reps' }
+    genomovars_reps_syldb = SYLPH_SKETCH.out.syldb.filter { meta, _syldb -> meta.id == 'uhvdb_genomovars_reps' }
 }
 

@@ -10,9 +10,11 @@ include { MEGAHIT       } from '../../../modules/local/megahit'
 workflow ASSEMBLE {
 
     take:
-    reads_spring    // channel: [ [ meta ], reads.spring ]
+    reads_spring
 
     main:
+
+    ch_reads_spring = reads_spring
 
     if ( params.run_coassembly ) {
         // group and set group as new id
@@ -39,37 +41,18 @@ workflow ASSEMBLE {
                 return [ meta_new, spring.flatten() ]
             }
 
-        //-------------------------------------------
-        // MODULE: SPRING_CAT
-        // inputs:
-        // - [ [ meta ], [ *_coassembly.spring ... ] ]
-        // outputs:
-        // - [ [ meta ], grouped.spring ]
-        // steps:
-        // - Extract spring archive (script)
-        // - Concatenate fastqs (script)
-        // - Convert to spring (script)
-        // - Cleanup (script)
-        //--------------------------------------------
+        //
+        // MODULE: Combine SPRING archives for coassembly
+        //
         SPRING_CAT(
             ch_coassembly_spring
         )
-        ch_reads_spring = reads_spring.mix(SPRING_CAT.out.spring)
+        ch_reads_spring = ch_reads_spring.mix(SPRING_CAT.out.spring)
     }
 
-    //-------------------------------------------
-    // MODULE: MEGAHIT
-    // inputs:
-    // - [ [ meta ], reads.spring ]
-    // outputs:
-    // - [ [ meta ], assembly.fna.gz ]
-    // - [ [ meta ], megahit.log.gz ]
-    // steps:
-    // - Extract spring archive (script)
-    // - Megahit assembly (script)
-    // - Seqkit length filter and rename (script)
-    // - CLeanup (script)
-    //--------------------------------------------
+    //
+    // MODULE: Assemble samples with megahit
+    //
     MEGAHIT(
         ch_reads_spring
     )

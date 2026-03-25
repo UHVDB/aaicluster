@@ -26,9 +26,6 @@ process GENOMAD_ENDTOEND {
         --threads ${task.cpus} \\
         --min-len 2000 \\
         ${fasta} \\
-    | seqkit replace \\
-        --threads ${task.cpus} \\
-        -p ^ -r "${meta.id}_" \\
         --out-file ${meta.id}_filtered.fasta.gz
 
     if [ \$(zgrep -c "^>" ${meta.id}_filtered.fasta.gz) == 0 ]; then

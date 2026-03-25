@@ -48,6 +48,7 @@ def rmNonMultiFastAs(ch_fastas, min) {
 // SUBWORKFLOWS
 include { AAICLUSTER                } from './subworkflows/local/aaicluster'
 include { ASSEMBLE                  } from './subworkflows/local/assemble'
+include { ASSEMBLYANALYZE           } from './subworkflows/local/assemblyanalyze'
 include { ANICLUSTER                } from './subworkflows/local/anicluster'
 include { CLASSIFY                  } from './subworkflows/local/classify'
 include { CRISPRHOST                } from './subworkflows/local/crisprhost'
@@ -58,6 +59,7 @@ include { HCFILTER                  } from './subworkflows/local/hcfilter'
 include { HQFILTER                  } from './subworkflows/local/hqfilter'
 include { IPHOP                     } from './subworkflows/local/iphop'
 include { LIFESTYLE                 } from './subworkflows/local/lifestyle'
+include { REFERENCEANALYZE          } from './subworkflows/local/referenceanalyze'
 include { PREPROCESS                } from './subworkflows/local/preprocess'
 include { PHISTHOST                 } from './subworkflows/local/phisthost'
 include { TAXONOMY                  } from './subworkflows/local/taxonomy'
@@ -147,7 +149,7 @@ workflow {
     
     // SUBWORKFLOW: PREPROCESS
     // Download and preprocess reads
-    if ( params.run_assemble || params.run_referenceanalyze ) {
+    if ( params.run_assemble || params.run_reference_analyze || params.run_assembly_analyze ) {
         PREPROCESS(
             ch_input_fastqs,
             ch_input_sras
@@ -171,12 +173,15 @@ workflow {
     // 
     // SUBWORKFLOW: Assemble input reads
     //
-    if ( params.run_assemble ) {
+    def lst_input_fasta_ids = []
+    ch_input_fastas.map { meta, _fasta -> lst_input_fasta_ids.add(meta.id) }
+
+    if ( params.run_assemble || params.run_assembly_analyze ) {
         ASSEMBLE(
-            ch_preprocessed_spring
+            ch_preprocessed_spring.filter { meta, _spring -> !lst_input_fasta_ids.contains(meta.id) }
         )
         ch_assembly_fna_gz      = ASSEMBLE.out.assembly_fna_gz.map { meta, fna_gz -> meta.source_db = null; [ meta, fna_gz ] }
-        ch_preprocessed_spring  = ch_preprocessed_spring.mix(ASSEMBLE.out.reads_spring)
+        ch_preprocessed_spring  = ASSEMBLE.out.reads_spring.mix(ch_preprocessed_spring.filter { meta, _spring -> lst_input_fasta_ids.contains(meta.id) } )
     } else {
         ch_assembly_fna_gz = channel.empty()
     }
@@ -189,7 +194,7 @@ workflow {
     //
     // SUBWORKFLOW: Run geNomad, CheckV, viralVerify and UHVDB's virus filter to retain MQ+ viruses
     //
-    if ( params.run_classify || params.run_update ) {
+    if ( params.run_classify || params.run_update || params.run_assembly_analyze ) {
         CLASSIFY(
             ch_input_fastas.mix(ch_assembly_fna_gz),
             DATABASES.out.genomad_db,
@@ -439,9 +444,28 @@ workflow {
         )
     }
 
-    // SUBWORKFLOW: REFERENCEANALYZE
-    // Align reads to species reps and calculate reference-based activity score
+    //
+    // SUBWORKFLOW: Align reads to species reps and calculate reference-based activity score
+    //
+    if ( params.run_reference_analyze || params.run_assembly_analyze ) {
+        REFERENCEANALYZE(
+            ch_preprocessed_spring,
+            channel.fromPath("${params.uhvdb_dir}/uhvdb_species_reps.c200.syldb"),
+            channel.fromPath("${params.uhvdb_dir}/uhvdb_species_reps.fna.gz")
+        )
+    }
 
-    // SUBWORKFLOW: ASSEMBLYANALYZE
-    // Align reads to sample-specific assemblies and calculate assembly-based activity score
+    //
+    // SUBWORKFLOW: Align reads to sample-specific assemblies and calculate assembly-based activity score
+    //
+    if ( params.run_assembly_analyze ) {
+        ASSEMBLYANALYZE(
+            ch_preprocessed_spring,
+            ch_input_fastas.mix(ch_assembly_fna_gz),
+            ch_classify_tsv_gz,
+            ch_hqfilter_tsv_gz,
+            ch_mq_viruses_fna_gz,
+            channel.fromPath("${params.uhvdb_dir}/uhvdb_species_reps.fna.gz")
+        )
+    }
 }
