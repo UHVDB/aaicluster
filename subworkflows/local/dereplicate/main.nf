@@ -43,13 +43,13 @@ workflow DEREPLICATE {
     main:
 
     if ( !file("${params.uhvdb_dir}/uhvdb_seqhasher.tsv.gz").exists() ) {
-        ch_uhvdb_seqhasher_tsv_gz = channel.of([[]])
+        ch_uhvdb_seqhasher_tsv_gz = channel.of([])
     } else {
         ch_uhvdb_seqhasher_tsv_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_seqhasher.tsv.gz")
     }
 
     if ( !file("${params.uhvdb_dir}/uhvdb_unique_reps.fna.gz").exists() ) {
-        ch_uhvdb_unique_fna_gz = channel.of([[]])
+        ch_uhvdb_unique_fna_gz = channel.of([])
     } else {
         ch_uhvdb_unique_fna_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_unique_reps.fna.gz")
             .map { fna_gz -> [ fna_gz ] }
@@ -77,7 +77,7 @@ workflow DEREPLICATE {
         file(new_hqfilter_tsv_gz_path).exists() &&
         file(new_hcfilter_tsv_gz_path).exists() &&
         file(genomovar_new_reps_fna_gz_path).exists() &&
-        file(genomovar_old_reps_fna_gz_path).exists() &&
+        // file(genomovar_old_reps_fna_gz_path).exists() &&
         file(genomovars_gani_tsv_gz_path).exists() &&
         file(genomovars_info_tsv_gz_path).exists()
     ) {
@@ -107,6 +107,7 @@ workflow DEREPLICATE {
         //
         // MODULE: Combine new + old sequence hashes and identify new, unique sequences
         //
+
         ch_unique_input = SEQHASHER.out.tsv_gz
             .map { _meta, tsv_gz -> [ tsv_gz ] }
             .collect()

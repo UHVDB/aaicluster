@@ -54,11 +54,11 @@ workflow ANICLUSTER {
         ch_uhvdb_completeness_tsv_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_hqfilter.tsv.gz")
         ch_uhvdb_old_reps_fna_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_${cluster_level}_reps.fna.gz")
     } else {
-        ch_uhvdb_ref_fna_gz = channel.of([[]])
-        ch_uhvdb_graph = channel.of([[]])
-        ch_uhvdb_classify_tsv_gz = channel.of([[]])
-        ch_uhvdb_completeness_tsv_gz = channel.of([[]])
-        ch_uhvdb_old_reps_fna_gz = channel.of([[]])
+        ch_uhvdb_ref_fna_gz = channel.of([])
+        ch_uhvdb_graph = channel.of([])
+        ch_uhvdb_classify_tsv_gz = channel.of([])
+        ch_uhvdb_completeness_tsv_gz = channel.of([])
+        ch_uhvdb_old_reps_fna_gz = channel.of([])
     }
 
     // Check if final outpout files already exist, and if so, skip the workflow

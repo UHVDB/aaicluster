@@ -271,6 +271,45 @@ workflow {
         ch_genomovar_old_reps_fna_gz    = channel.empty()
     }
 
+
+    //
+    // SUBWORKFLOW: Cluster HQ HC genomovar reps into ANI species clusters
+    //
+    if ( params.run_anicluster || params.run_update ) {
+        ANICLUSTER(
+            ch_genomovar_new_reps_fna_gz.map { _meta, fna_gz -> [ [ id: 'species' ], fna_gz ] },
+            ch_new_classify_tsv_gz,
+            DEREPLICATE.out.new_hqfilter_tsv_gz,
+            'species'
+        )
+        ch_ani_gani_tsv_gz = ANICLUSTER.out.gani_tsv_gz
+        ch_ani_cluster_info_tsv_gz = ANICLUSTER.out.cluster_info_tsv_gz
+        ch_ani_new_reps_fna_gz = ANICLUSTER.out.new_reps_fna_gz
+        ch_ani_old_reps_fna_gz = ANICLUSTER.out.old_reps_fna_gz
+    } else {
+        ch_ani_gani_tsv_gz = channel.empty()
+        ch_ani_cluster_info_tsv_gz = channel.empty()
+        ch_ani_new_reps_fna_gz = ch_genomovar_new_reps_fna_gz
+        ch_ani_old_reps_fna_gz = channel.empty()
+    }
+
+
+    // 
+    // SUBWORKFLOW: Cluster ANI species reps into AAI clusters
+    // 
+    if ( params.run_aaicluster || params.run_update ) {
+        AAICLUSTER(
+            ANICLUSTER.out.new_reps_fna_gz,
+            ANICLUSTER.out.old_reps_fna_gz
+        )
+        ch_aai_normscore_tsv_gz = AAICLUSTER.out.normscore_tsv_gz
+        ch_aai_clusters_tsv_gz  = AAICLUSTER.out.clusters_tsv_gz
+    } else {
+        ch_aai_normscore_tsv_gz = channel.empty()
+        ch_aai_clusters_tsv_gz  = channel.empty()
+    }
+
+
     // 
     // SUBWORKFLOW: Align to ICTV references and assign taxonomy
     //
@@ -365,42 +404,7 @@ workflow {
     }
 
 
-    //
-    // SUBWORKFLOW: Cluster HQ HC genomovar reps into ANI species clusters
-    //
-    if ( params.run_anicluster || params.run_update ) {
-        ANICLUSTER(
-            ch_genomovar_new_reps_fna_gz.map { _meta, fna_gz -> [ [ id: 'species' ], fna_gz ] },
-            ch_new_classify_tsv_gz,
-            DEREPLICATE.out.new_hqfilter_tsv_gz,
-            'species'
-        )
-        ch_ani_gani_tsv_gz = ANICLUSTER.out.gani_tsv_gz
-        ch_ani_cluster_info_tsv_gz = ANICLUSTER.out.cluster_info_tsv_gz
-        ch_ani_new_reps_fna_gz = ANICLUSTER.out.new_reps_fna_gz
-        ch_ani_old_reps_fna_gz = ANICLUSTER.out.old_reps_fna_gz
-    } else {
-        ch_ani_gani_tsv_gz = channel.empty()
-        ch_ani_cluster_info_tsv_gz = channel.empty()
-        ch_ani_new_reps_fna_gz = ch_genomovar_new_reps_fna_gz
-        ch_ani_old_reps_fna_gz = channel.empty()
-    }
-
-
-    // 
-    // SUBWORKFLOW: Cluster ANI species reps into AAI clusters
-    // 
-    if ( params.run_aaicluster || params.run_update ) {
-        AAICLUSTER(
-            ANICLUSTER.out.new_reps_fna_gz,
-            ANICLUSTER.out.old_reps_fna_gz
-        )
-        ch_aai_normscore_tsv_gz = AAICLUSTER.out.normscore_tsv_gz
-        ch_aai_clusters_tsv_gz  = AAICLUSTER.out.clusters_tsv_gz
-    } else {
-        ch_aai_normscore_tsv_gz = channel.empty()
-        ch_aai_clusters_tsv_gz  = channel.empty()
-    }
+    
 
     //
     // SUBWORKFLOW: Create a new release for UHVDB using pipeline outputs
