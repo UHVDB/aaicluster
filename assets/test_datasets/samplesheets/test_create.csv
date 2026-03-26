@@ -1,0 +1,2 @@
+sample,source_db,project,group,biosample,acc,fastq_1,fastq_2,fna
+uhgv_testfna,UHGV,uhgv_testfna,uhgv_testfna,,,,,/gscratch/pedslabs_hoffman/carsonjm/CFPhageome/repos/UHVDB/toolkit/assets/test_datasets/fnas/uhgv_hq_plus_test_2.fna.gz
