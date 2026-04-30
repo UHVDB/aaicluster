@@ -58,6 +58,14 @@ def parse_args(args=None):
         "--source_db",
         help="Name of source database.",
     )
+    parser.add_argument(
+        "--db_type",
+        help="Type of source database.",
+    )
+    parser.add_argument(
+        "--body_site",
+        help="Body site of the sample.",
+    )
     parser.add_argument('--version', action='version', version='1.0.0')
     return parser.parse_args(args)
 
@@ -96,6 +104,12 @@ def main(args=None):
 
     if args.source_db == "":
         args.source_db = "no_source_db"
+
+    if args.db_type == "":
+        args.db_type = "Unspecified"
+
+    if args.body_site == "":
+        args.body_site = "Other"
 
     # load files
     virus_summary = pl.read_csv(
@@ -205,7 +219,7 @@ def main(args=None):
     joined = (
         virus_summary
             .with_columns([
-                pl.col('seq_name').str.replace(r"\|provirus[^|provirus]*$", "").alias('genome')
+                pl.col('seq_name').alias('genome')
             ])
             .join(genomad_nonviral_gene_counts, on='genome', how='left')
             .join(quality_summary, left_on='seq_name', right_on='contig_id', how='left')
@@ -291,7 +305,9 @@ def main(args=None):
                     .alias('uhvdb_virus_classification')
             ])
             .with_columns([
-                pl.lit(args.source_db).alias('source_db')
+                pl.lit(args.source_db).alias('source_db'),
+                pl.lit(args.db_type).alias('db_type'),
+                pl.lit(args.body_site).alias('body_site'),
             ])
     )
 

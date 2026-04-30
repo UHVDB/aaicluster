@@ -56,12 +56,6 @@
                 "pattern": "^\\S+$",
                 "unique": true,
                 "errorMessage": "Fasta (FNA) files cannot contain spaces and must have extension 'fasta', 'fa', or 'fna' all optionally gzipped."
-            },
-            "virus_fna": {
-                "type": "string",
-                "pattern": "^\\S+$",
-                "unique": true,
-                "errorMessage": "Virus fasta (FNA) files cannot contain spaces and must have extension 'fasta', 'fa', or 'fna' all optionally gzipped."
             }
         },
         "required": ["sample", "group"]

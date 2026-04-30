@@ -25,8 +25,8 @@ def parse_args(args=None):
     )
     parser.add_argument(
         "-u",
-        "--input_uhvdb_seqhash_tsv",
-        help="Path to existing UHVDB sequence hash TSV file."
+        "--uhvdb_metadata_tsv",
+        help="Path to existing UHVDB metadata TSV file."
     )
     parser.add_argument(
         "-o",
@@ -45,9 +45,9 @@ def parse_args(args=None):
 def main(args=None):
     args = parse_args(args)
 
-    if args.input_uhvdb_seqhash_tsv != '':
-        # load UHVDB sequence hashes (if provided)
-        uhvdb_seqhash_df = pl.read_csv(args.input_uhvdb_seqhash_tsv, separator='\t')
+    if args.uhvdb_metadata_tsv != '':
+        # load UHVDB metadata (if provided)
+        uhvdb_seqhash_df = pl.read_csv(args.uhvdb_metadata_tsv, separator='\t', columns=['original_id', 'hash'])
 
         uhvdb_hashes = set(
             uhvdb_seqhash_df["hash"]
@@ -61,7 +61,7 @@ def main(args=None):
 
     # Load new hashes
     new_seqhash_df = pl.read_csv(args.input_seqhash_tsv, separator='\t', has_header=False, columns=['column_1', 'column_2']).rename({"column_1": "original_id", "column_2": "hash"})
-
+    
     # write out combined tsv with original_id and hash for all sequences (including those already in UHVDB)
     combined_seqhash_df = pl.concat([uhvdb_seqhash_df, new_seqhash_df], how='vertical')
     combined_seqhash_df.write_csv(args.output_combined_seqhash_tsv, separator='\t')
@@ -75,6 +75,7 @@ def main(args=None):
             .unique(subset=['hash'], keep='first')
             ['original_id']
     )
+    print(selected_ids)
 
     # write out selected sequences in fasta format
     with open_maybe_gzip(args.input_seqhash_tsv, 'rt') as in_tsv:

@@ -1,10 +1,6 @@
 # UHVDB/toolkit
 
-[![Nextflow](https://img.shields.io/badge/nextflow%20DSL2-%E2%89%A525.04.3-blue.svg?style=flat&logo=nextflow&logoColor=white&color=%230DC09D)](https://www.nextflow.io/)
-[![run with conda](http://img.shields.io/badge/run%20with-conda-3EB049?labelColor=000000&logo=anaconda)](https://docs.conda.io/en/latest/)
-[![run with docker](https://img.shields.io/badge/run%20with-docker-0db7ed?labelColor=000000&logo=docker)](https://www.docker.com/)
-[![run with singularity](https://img.shields.io/badge/run%20with-singularity-1d355c.svg?labelColor=000000)](https://sylabs.io/docs/)
-[![Launch on Seqera Platform](https://img.shields.io/badge/Launch%20%F0%9F%9A%80-Seqera%20Platform-%234256e7)](https://cloud.seqera.io/launch?pipeline=https://github.com/UHVDB/toolkit)
+> ⚠️ WARNING: UHVDB/toolkit is currently under development to reduce the memory/disk requirements for using and updating this database
 
 ## Introduction
 **UHVB/toolkit** is a Nextflow pipeline for updating and utilizing the Unified Human Virome Database
@@ -12,16 +8,17 @@
 ## Databases
 
 ### Current database
-| URL | Release     | Sequence count | Description | Samplesheet |
-|-----|-------------|----------------|-------------|-------------|
-| | 2026-03-13 | | Adds viruses from cystic fibrosis (CF) related MAGs and metagenome assemblies | |
+| URL | Release     | Sequence count | Description |
+|-----|-------------|----------------|-------------|
+| | v5.0.0 | | Adds viruses from cystic fibrosis (CF) related MAGs and metagenome assemblies |
 
 ### Database history
-| URL | Release     | Sequence count | Description | Samplesheet |
-|-----|-------------|----------------|-------------|-------------|
-| | 2026-03-12 | | Adds viruses from human airway, urogenital, and skin metagenome assemblies. | |
-| | 2026-03-11 | | Adds viruses from 9 pre-existing human virus databases. | |
-| | 2026-03-10 | | Initial release of UHVDB created from UHGV HQ+ confident & uncertain viruses. | |
+| URL | Release     | Sequence count | Description |
+|-----|-------------|----------------|-------------|
+| | v4.0.0 | | Adds viruses from human airway, urogenital, and skin metagenome assemblies. |
+| | v3.0.0 | | Adds viruses from 9 pre-existing human virus databases. |
+| | v2.0.0 | | Adds HQ+ uncertain viruses from UHGV. |
+| | v1.0.0 | | Initial release of UHVDB created from UHGV HQ+ confident viruses. |
 
 ## Pipeline Summary
 Below is a schematic overview of the UHVDB toolkit. For a more detailed explanation of each step, see the [introduction documentation](docs/introduction.md) file.

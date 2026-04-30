@@ -4,8 +4,8 @@ process UHVDB_REPGRAPH {
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/95/951a421e393d27a43650e0d55d6a1ae37ad4ce9f2124b14e29fce46853b6ac5c/data"
 
     input:
-    tuple val(meta) , path(new_fna_gz) , path(old_fna_gz)
-    path(gani_gz)
+    tuple val(meta) , path(gani_gz)
+    tuple val(meta2), path(new_fna_gz) , path(old_fna_gz)
 
     output:
     path("${meta.id}.gani_reps2graph.tsv.gz")   , emit: gani_gz

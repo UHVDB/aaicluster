@@ -3,7 +3,7 @@ process PROPAGATE {
     label 'process_high'
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/71/71b03d9b23b14120f18645cb8fa381cf9aef31d9c4d729e17b3794113ee43c3c/data"
     // Singularity: https://wave.seqera.io/view/builds/bd-e0b94770d87c3994_1?_gl=1*1q25evy*_gcl_au*MjAzNjUwMjg1NC4xNzczMDkwMzMxLjI4MzYwNDAyMC4xNzc0NDYzOTA1LjE3NzQ0NjM5MDU.
-    publishDir "${params.output_dir}/${params.new_release_id}_outputs/assemblyanalyze/propagate/${meta.id}", mode: 'copy', overwrite: true
+    // publishDir "${params.output_dir}/${params.new_release_id}_outputs/assemblyanalyze/propagate/${meta.id}", mode: 'copy', overwrite: true
 
     input:
     tuple val(meta) , path(spring), path(assembly_fna_gz)

@@ -14,13 +14,12 @@ process UHVDB_UNCERTAIN {
 
     script:
     def filter1         = '( \$uhvdb_virus_classification == "uncertain" )'
-    def filter2         = '( \$contig_length >= 10000 )'
     """
     ### Extract uncertain viruses
     csvtk filter2 \\
         ${tsv_gz} \\
         --tabs \\
-        --filter '${filter1} && ${filter2}' \\
+        --filter '${filter1}' \\
         --num-cpus ${task.cpus} \\
     | csvtk cut --tabs \\
         --fields seq_name \\

@@ -3,7 +3,6 @@ process UHVDB_LIFESTYLE {
     label 'process_low'
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/95/951a421e393d27a43650e0d55d6a1ae37ad4ce9f2124b14e29fce46853b6ac5c/data"
     // Singularity: https://wave.seqera.io/view/builds/bd-a7bc37d3e43f08de_1?_gl=1*1rk09ym*_gcl_au*MTI1MzgxOTA5MC4xNzY4MjM1MzM1
-    publishDir "${params.output_dir}/${params.new_release_id}_outputs/lifestyle", mode: 'copy', overwrite: true
 
     input:
     tuple val(meta), path(bacphlip_tsv_gz)
@@ -15,8 +14,8 @@ process UHVDB_LIFESTYLE {
 
     output:
     tuple val(meta), path("${meta.id}_lifestyle.tsv.gz")    , emit: tsv_gz
-    // path ".command.log"                                     , emit: log
-    // path ".command.sh"                                      , emit: script
+    path ".command.log"                                     , emit: log
+    path ".command.sh"                                      , emit: script
 
     script:
     """

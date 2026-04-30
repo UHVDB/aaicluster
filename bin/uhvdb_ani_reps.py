@@ -32,16 +32,8 @@ def parse_args(args=None):
     )
     parser.add_argument(
         "-u",
-        "--uhvdb_classify",
-        help="Path to the UHVDB classify TSV file from previous version of UHVDB.",
-    )
-    parser.add_argument(
-        "--uhvdb_completeness",
-        help="Path to the UHVDB completeness TSV file from previous version of UHVDB.",
-    )
-    parser.add_argument(
-        "--uhvdb_ids",
-        help="Path to the UHVDB IDs file from previous version of UHVDB.",
+        "--uhvdb_metadata",
+        help="Path to the UHVDB metadata TSV file from previous version of UHVDB.",
     )
     parser.add_argument(
         "-s",
@@ -89,15 +81,15 @@ def load_mcl_clusters(mcl, unique):
     return clusters
 
 
-def load_metadata(classify_tsv, completeness, uhvdb_classify, uhvdb_completeness, clusters):
-    if uhvdb_classify:
+def load_metadata(classify_tsv, completeness, uhvdb_metadata, clusters):
+    if uhvdb_metadata:
         classify_df = pl.concat([
-            pl.read_csv(classify_tsv, separator='\t', ignore_errors=True),
-            pl.read_csv(uhvdb_classify, separator='\t', ignore_errors=True)
-        ])
+            pl.read_csv(classify_tsv, separator='\t', ignore_errors=True, null_values=['NA'], columns=['uhvdb_id', 'completeness_method', 'contig_length', 'proviral_length', 'viral_genes']),
+            pl.read_csv(uhvdb_metadata, separator='\t', ignore_errors=True, null_values=['NA'], columns=['uhvdb_id', 'completeness_method', 'contig_length', 'proviral_length', 'viral_genes'])
+        ], how='vertical_relaxed')
         completeness_df = pl.concat([
             pl.read_csv(completeness, separator='\t', columns=['uhvdb_id', 'aai_expected_length'], ignore_errors=True),
-            pl.read_csv(uhvdb_completeness, separator='\t', columns=['uhvdb_id', 'aai_expected_length'], ignore_errors=True)
+            pl.read_csv(uhvdb_metadata, separator='\t', columns=['uhvdb_id', 'aai_expected_length'], ignore_errors=True)
         ])
     else:
         classify_df = pl.read_csv(classify_tsv, separator='\t', ignore_errors=True)
@@ -139,7 +131,7 @@ def main(args=None):
     clusters = load_mcl_clusters(args.mcl, args.unique)
 
     # load sequence metadata
-    mine_report = load_metadata(args.tsv, args.completeness, args.uhvdb_classify, args.uhvdb_completeness, clusters)
+    mine_report = load_metadata(args.tsv, args.completeness, args.uhvdb_metadata, clusters)
 
     # 1. calculate median length amd size each cluster
     cluster_metrics = (
@@ -176,7 +168,7 @@ def main(args=None):
                 ) &
                 (~pl.col('cluster_id').is_in(set(cluster_reps['cluster_id'])))
             )
-            .sort(['length', 'viral_genes'], descending=True)
+            .sort(['length', 'viral_genes', 'uhvdb_id'], descending=[True, True, False])
             .group_by('cluster_id', maintain_order=True)
             .first()['uhvdb_id', 'cluster_id']
     )
@@ -196,7 +188,7 @@ def main(args=None):
             .with_columns([
                 (abs(pl.col('length').cast(pl.Float64) - pl.col('aai_expected_length').cast(pl.Float64))).alias('length_diff'),
             ])
-            .sort(pl.col('length_diff'), descending=False)
+            .sort(['length_diff', 'uhvdb_id'], descending=[True, False])
             .group_by('cluster_id', maintain_order=True)
             .first()['uhvdb_id', 'cluster_id']
     )
@@ -207,21 +199,29 @@ def main(args=None):
     cluster_reps[['uhvdb_id']].write_csv(args.output_reps)
     
     # 5.2 Output new vOTU representatives
-    if args.uhvdb_ids:
-        uhvdb_ids = set(pl.read_csv(args.uhvdb_ids, separator='\t', has_header=False, ignore_errors=True)['column_1'])
+    if args.cluster_level == 'species' and args.uhvdb_metadata:
+        uhvdb_ids = set(pl.read_csv(args.uhvdb_metadata, separator='\t', ignore_errors=True, null_values=['NA'], columns=['species_rep'])['species_rep'])
         (
         cluster_reps
             .filter(~pl.col('uhvdb_id').is_in(uhvdb_ids))
             [['uhvdb_id']]
             .write_csv(args.output_new_reps, separator='\t', include_header=False)
-    )
+        )
+    elif args.cluster_level == 'genomovars' and args.uhvdb_metadata:
+        uhvdb_ids = set(pl.read_csv(args.uhvdb_metadata, separator='\t', ignore_errors=True, null_values=['NA'], columns=['genomovar_rep'])['genomovar_rep'])
+        (
+        cluster_reps
+            .filter(~pl.col('uhvdb_id').is_in(uhvdb_ids))
+            [['uhvdb_id']]
+            .write_csv(args.output_new_reps, separator='\t', include_header=False)
+        )
     else:
         cluster_reps[['uhvdb_id']].write_csv(args.output_new_reps)
 
     # 6. Output cluster information
     (
         mine_report_metrics
-            [['uhvdb_id', 'cluster_id', 'num_seqs', 'length', 'median_length', 'aai_expected_length', 'viral_genes', 'max_viral_genes', 'completeness_method', 'source_db']]
+            [['uhvdb_id', 'cluster_id', 'num_seqs', 'length', 'median_length', 'aai_expected_length', 'viral_genes', 'max_viral_genes', 'completeness_method']]
             .join(cluster_reps, on='cluster_id', how='full', suffix='_rep')
             .drop('cluster_id_rep')
             .rename({'uhvdb_id_rep': 'votu_rep'})

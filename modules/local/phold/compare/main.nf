@@ -10,8 +10,8 @@ process PHOLD_COMPARE {
 
     output:
     tuple val(meta), path("${meta.id}.phold.tsv.gz")    , emit: tsv_gz
-    path(".command.log")                                , emit: log
-    path(".command.sh")                                 , emit: script
+    // path(".command.log")                                , emit: log
+    // path(".command.sh")                                 , emit: script
 
     script:
     """

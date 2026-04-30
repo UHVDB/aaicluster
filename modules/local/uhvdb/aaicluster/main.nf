@@ -2,7 +2,7 @@ process UHVDB_AAICLUSTER {
     tag "${meta.id}"
     label 'process_medium'
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/95/951a421e393d27a43650e0d55d6a1ae37ad4ce9f2124b14e29fce46853b6ac5c/data"
-    publishDir "${publish_dir}", mode: 'copy', overwrite: true
+    // publishDir "${publish_dir}", mode: 'copy', overwrite: true
     
     input:
     tuple val(meta) , path(new_fna_gz)
@@ -15,6 +15,9 @@ process UHVDB_AAICLUSTER {
 
     output:
     tuple val(meta) , path("${meta.id}.tsv.gz") , emit: tsv_gz
+    path(".command.log")                        , emit: log
+    path(".command.sh")                         , emit: script
+
 
     script:
     def family_arg = family_mcl ? "--family ${family_mcl}" : ""
@@ -23,7 +26,8 @@ process UHVDB_AAICLUSTER {
     def subgenus_arg = subgenus_mcl ? "--subgenus ${subgenus_mcl}" : "--subgenus ''"
     
     """
-    zgrep "^>" ${new_fna_gz} ${old_fna_gz} | sed 's/>//g; s/\s.*//' >> ${meta.id}.all_ids.txt
+    ### Combine new and old species reps ids
+    zcat ${new_fna_gz} ${old_fna_gz} | zgrep "^>" | sed 's/>//g; s/\s.*//' >> ${meta.id}.all_ids.txt
 
     ### Generate cluster assignments at each rank
     uhvdb_aaicluster.py \\

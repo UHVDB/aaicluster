@@ -10,8 +10,8 @@ process INTERPROSCAN_INTERPROSCAN {
 
     output:
     tuple val(meta), path("${meta.id}.interproscan.tsv.gz") , emit: tsv_gz
-    path(".command.log")                                    , emit: log
-    path(".command.sh")                                     , emit: script
+    // path(".command.log")                                    , emit: log
+    // path(".command.sh")                                     , emit: script
 
     script:
     """

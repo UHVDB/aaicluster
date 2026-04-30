@@ -11,8 +11,8 @@ process PHAROKKA_PROTEINS {
     output:
     tuple val(meta), path("${meta.id}.pharokka.tsv.gz") , emit: tsv_gz
     tuple val(meta), path("${meta.id}.nohit.faa.gz")    , emit: faa_gz
-    path(".command.log")                                , emit: log
-    path(".command.sh")                                 , emit: script
+    // path(".command.log")                                , emit: log
+    // path(".command.sh")                                 , emit: script
 
     script:
     """

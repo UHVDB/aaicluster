@@ -2,6 +2,7 @@ process UHVDB_VIRUSFILTER {
     tag "${meta.id}"
     label 'process_low'
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/20/20246727909eb49ec44fa645f8185ad4b39f2a41a519da236304ea6d805d71d7/data"
+    // publishDir "${params.output_dir}/${params.new_release_id}_outputs/classify/virusfilter/${meta.id}", mode: 'copy', overwrite: true
 
     input:
     tuple val(meta), path(fasta), path(virus_summary), path(genes), path(quality_summary), path(viralverify)
@@ -26,7 +27,9 @@ process UHVDB_VIRUSFILTER {
         ${dtr_sequences} \\
         --output_fasta ${meta.id}.uhvdb_viruses.fna \\
         --output_tsv ${meta.id}.uhvdb_virus_class.tsv \\
-        --source_db ${source_db}
+        --source_db ${source_db} \\
+        --db_type ${meta.db_type} \\
+        --body_site ${meta.body_site}
 
     gzip ${meta.id}.uhvdb_viruses.fna
     gzip ${meta.id}.uhvdb_virus_class.tsv

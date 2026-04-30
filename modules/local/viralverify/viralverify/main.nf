@@ -2,6 +2,7 @@ process VIRALVERIFY_VIRALVERIFY {
     tag "${meta.id}"
     label 'process_high'
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/78/78f1fdad1da31673da6d364620354c28b3f18d792ddce78866219ef484e87db4/data"
+    // publishDir "${params.output_dir}/${params.new_release_id}_outputs/classify/viralverify/${meta.id}", mode: 'copy', overwrite: true
 
     input:
     tuple val(meta), path(fasta)

@@ -3,6 +3,7 @@ process PHOLD_PREDICT {
     label "process_gpu"
     container null
     conda "${moduleDir}/environment.yml"
+    storeDir "/mmfs1/gscratch/pedslabs_hoffman/carsonjm/CFPhageome/repos/uhvdb-manuscript/figure_1/uhvdb_virus_db_results/tmp/phold_predict/${meta.id}"
 
     input:
     tuple val(meta) , path(faa_gz)
@@ -10,8 +11,8 @@ process PHOLD_PREDICT {
 
     output:
     tuple val(meta), path("${meta.id}_phold_predict")   , emit: predict
-    path(".command.log")                                , emit: log
-    path(".command.sh")                                 , emit: script
+    // path(".command.log")                                , emit: log
+    // path(".command.sh")                                 , emit: script
 
     script:
     """

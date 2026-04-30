@@ -3,7 +3,7 @@ process UHVDB_PROTEINHASH {
     label 'process_medium'
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/95/951a421e393d27a43650e0d55d6a1ae37ad4ce9f2124b14e29fce46853b6ac5c/data"
     // Singularity: https://wave.seqera.io/view/builds/bd-a7bc37d3e43f08de_1?_gl=1*1rk09ym*_gcl_au*MTI1MzgxOTA5MC4xNzY4MjM1MzM1
-    publishDir "${publish_dir}", mode: 'copy', overwrite: true
+    // publishDir "${publish_dir}", mode: 'copy', overwrite: true
     
     input:
     tuple val(meta), path(tsv_gzs)
@@ -13,8 +13,8 @@ process UHVDB_PROTEINHASH {
     output:
     tuple val(meta), path("${meta.id}_prothash.tsv.gz")     , emit: tsv_gz
     tuple val(meta), path("new_proteins.faa.gz")            , emit: faa_gz
-    // path ".command.log"                                     , emit: log
-    // path ".command.sh"                                      , emit: script
+    path ".command.log"                                     , emit: log
+    path ".command.sh"                                      , emit: script
 
     script:
     def uhvdb_tsv_gz_input = uhvdb_tsv_gz ? "--input_uhvdb_prothash_tsv ${uhvdb_tsv_gz}" : "--input_uhvdb_prothash_tsv ''"

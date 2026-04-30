@@ -73,26 +73,28 @@ workflow {
     ch_input_fastqs_prefilt = channel.empty()
     ch_input_sra_prefilt    = channel.empty()
     ch_input_fastas         = channel.empty()
-    ch_input_virus_fastas   = channel.empty()
+
+    if (!file("${params.uhvdb_dir}/uhvdb_metadata.tsv.gz").exists()) {
+        log.warn "UHVDB directory is missing files and therefore cannot be updated"
+    }
 
     // Load input samplesheet (--input)
     if (params.input) {
         ch_samplesheet = channel.fromList(samplesheetToList(params.input, "${projectDir}/assets/schema_input.json"))
-            .map { meta, fastq_1, fastq_2, _fna, _virus_fna ->
-                    def sra         = meta.acc
+            .map { meta, fastq_1, fastq_2, _fna ->
                     meta.single_end = fastq_2 ? false : true
                     def no_fastq    = !fastq_1 && !fastq_2
                     if (meta.single_end) {
-                        return [ meta + [ from_sra:false ], [ fastq_1 ], sra ]
+                        return [ meta, [ fastq_1 ] ]
                     } else if (!no_fastq) {
-                        return [ meta + [ from_sra:false ], [ fastq_1, fastq_2 ], sra ]
+                        return [ meta, [ fastq_1, fastq_2 ] ]
                     } else {
-                        return [ meta + [ from_sra:true ], [], sra ]
+                        return [ meta, [] ]
                     }
             }
-            .multiMap { meta, fastqs, sra ->
+            .multiMap { meta, fastqs ->
                 fastqs: [ meta, fastqs ]
-                sra:    [ meta, sra ]
+                sra:    [ meta, meta.acc ]
             }
 
         // validate samplesheet
@@ -108,18 +110,10 @@ workflow {
 
         ch_input_fastas = ch_input_fastas.mix(
                 channel.fromList(samplesheetToList(params.input, "${projectDir}/assets/schema_input.json"))
-                .map { meta, _fastq_1, _fastq_2, fna, _virus_fna ->
+                .map { meta, _fastq_1, _fastq_2, fna ->
                     return [ meta, fna ]
                 }
                 .filter { _meta, fna -> fna[0] }
-        )
-
-        ch_input_virus_fastas = ch_input_virus_fastas.mix(
-                channel.fromList(samplesheetToList(params.input, "${projectDir}/assets/schema_input.json"))
-                .map { meta, _fastq_1, _fastq_2, _fna, virus_fna ->
-                    return [ meta, virus_fna ]
-                }
-                .filter { _meta, virus_fna -> virus_fna[0] }
         )
     }
 
@@ -146,6 +140,7 @@ workflow {
     // Filter out empty fastq channels
     ch_input_fastqs = ch_input_fastqs_prefilt.filter { _meta, fastqs -> fastqs[0] }
     ch_input_sras   = ch_input_sra_prefilt.filter { _meta, sra -> sra[0] }
+    
     
     // SUBWORKFLOW: PREPROCESS
     // Download and preprocess reads
@@ -278,6 +273,7 @@ workflow {
     if ( params.run_anicluster || params.run_update ) {
         ANICLUSTER(
             ch_genomovar_new_reps_fna_gz.map { _meta, fna_gz -> [ [ id: 'species' ], fna_gz ] },
+            ch_genomovar_old_reps_fna_gz.map { _meta, fna_gz -> [ fna_gz ] },
             ch_new_classify_tsv_gz,
             DEREPLICATE.out.new_hqfilter_tsv_gz,
             'species'
@@ -313,7 +309,7 @@ workflow {
     // 
     // SUBWORKFLOW: Align to ICTV references and assign taxonomy
     //
-    if ( params.run_taxonomy || params.run_update ) {
+    if ( params.run_taxonomy ) { // || params.run_update ) {
         TAXONOMY(
             ch_genomovar_new_reps_fna_gz,
             ch_new_classify_tsv_gz,
@@ -329,7 +325,7 @@ workflow {
     //
     // SUBWORKFLOW: Identify viruses containing in UHBDB genomes using PHIST
     //
-    if ( params.run_phist || params.run_update ) {
+    if ( params.run_phist) { //|| params.run_update ) {
         PHISTHOST(
             ch_genomovar_new_reps_fna_gz
         )
@@ -343,7 +339,7 @@ workflow {
     // 
     // SUBWORKFLOW: Align CRISPR spacesr to UHVDB genomes
     //
-    if ( params.run_crisprhost || params.run_update ) {
+    if ( params.run_crisprhost ) { //|| params.run_update ) {
         CRISPRHOST(
             ch_genomovar_new_reps_fna_gz
         )
@@ -357,7 +353,7 @@ workflow {
     //
     // SUBWORKFLOW: Predict proteins and align to UniProt, CARD, VFDB, DefenseFinder, PHROGs, and Empathi
     //
-    if ( params.run_function || params.run_update ) {
+    if ( params.run_function ) { //|| params.run_update ) {
         FUNCTION(
             ch_genomovar_new_reps_fna_gz
         )
@@ -368,7 +364,7 @@ workflow {
         ch_interproscan_tsv_gz = FUNCTION.out.interproscan_tsv_gz
         ch_card_tsv_gz = FUNCTION.out.card_tsv_gz
         ch_vfdb_tsv_gz = FUNCTION.out.vfdb_tsv_gz
-        ch_defensefinder_tsv_gz = FUNCTION.out.defensefinder_tsv_gz
+        // ch_defensefinder_tsv_gz = FUNCTION.out.defensefinder_tsv_gz
         ch_pharokka_tsv_gz = FUNCTION.out.pharokka_tsv_gz
         ch_phold_tsv_gz = FUNCTION.out.phold_tsv_gz
         ch_empathi_csv_gz = FUNCTION.out.empathi_csv_gz
@@ -380,7 +376,7 @@ workflow {
         ch_interproscan_tsv_gz = channel.empty()
         ch_card_tsv_gz = channel.empty()
         ch_vfdb_tsv_gz = channel.empty()
-        ch_defensefinder_tsv_gz = channel.empty()
+        // ch_defensefinder_tsv_gz = channel.empty()
         ch_pharokka_tsv_gz = channel.empty()
         ch_phold_tsv_gz = channel.empty()
         ch_empathi_csv_gz = channel.empty()
@@ -389,7 +385,7 @@ workflow {
     //
     // SUBWORKFLOW: Assign lifestyle to HQ HC genomovar reps based on BACPHLIP, PHROGs, and Empathi categories
     //
-    if ( params.run_lifestyle || params.run_update ) {
+    if ( params.run_lifestyle ) { //|| params.run_update ) {
         LIFESTYLE(
             ch_genomovar_new_reps_fna_gz,
             ch_new_classify_tsv_gz,
@@ -403,9 +399,6 @@ workflow {
         ch_lifestyle_tsv_gz = channel.empty()
     }
 
-
-    
-
     //
     // SUBWORKFLOW: Create a new release for UHVDB using pipeline outputs
     //
@@ -413,23 +406,14 @@ workflow {
         UPDATE(
             ch_seqhasher_tsv_gz,
             ch_mapping_tsv_gz,
-            ch_all_unique_fna_gz,
             ch_new_classify_tsv_gz,
             ch_new_hqfilter_tsv_gz,
             ch_new_hcfilter_tsv_gz,
-            ch_genomovars_gani_tsv_gz,
             ch_genomovars_info_tsv_gz,
-            ch_genomovar_new_reps_fna_gz,
-            ch_genomovar_old_reps_fna_gz,
             ch_ani_gani_tsv_gz,
             ch_ani_cluster_info_tsv_gz,
-            ch_ani_new_reps_fna_gz,
-            ch_ani_old_reps_fna_gz,
-            ch_ictv_hits_tsv_gz,
             ch_taxonomy_tsv_gz,
-            ch_phist_tsv_gz,
             ch_phisthost_tsv_gz,
-            ch_crispr_tsv_gz,
             ch_crisprhost_tsv_gz,
             ch_protein2hash_tsv_gz,
             ch_protein_faa_gz,
@@ -438,7 +422,7 @@ workflow {
             ch_interproscan_tsv_gz,
             ch_card_tsv_gz,
             ch_vfdb_tsv_gz,
-            ch_defensefinder_tsv_gz,
+            // ch_defensefinder_tsv_gz,
             ch_pharokka_tsv_gz,
             ch_phold_tsv_gz,
             ch_empathi_csv_gz,
@@ -451,7 +435,7 @@ workflow {
     //
     // SUBWORKFLOW: Align reads to species reps and calculate reference-based activity score
     //
-    if ( params.run_reference_analyze || params.run_assembly_analyze ) {
+    if ( params.run_reference_analyze || params.run_assembly_analyze || params.run_analyze ) {
         REFERENCEANALYZE(
             ch_preprocessed_spring,
             channel.fromPath("${params.uhvdb_dir}/uhvdb_species_reps.c200.syldb"),
@@ -462,7 +446,7 @@ workflow {
     //
     // SUBWORKFLOW: Align reads to sample-specific assemblies and calculate assembly-based activity score
     //
-    if ( params.run_assembly_analyze ) {
+    if ( params.run_assembly_analyze || params.run_analyze ) {
         ASSEMBLYANALYZE(
             ch_preprocessed_spring,
             ch_input_fastas.mix(ch_assembly_fna_gz),

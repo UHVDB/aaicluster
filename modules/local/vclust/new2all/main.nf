@@ -2,7 +2,7 @@ process VCLUST_NEW2ALL {
     tag "${meta.id}"
     label 'process_super_high'
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/57/5710ab5109e6a457b62b6094f75149b836676c357cc46503f613d285146fa18d/data"
-    publishDir "${params.output_dir}/${params.new_release_id}_outputs/assemblyanalyze/vclust_new2all/${meta.id}", mode: 'copy', overwrite: true
+    // publishDir "${params.output_dir}/${params.new_release_id}_outputs/assemblyanalyze/vclust_new2all/${meta.id}", mode: 'copy', overwrite: true
 
     input:
     tuple val(meta) , path(query), path(ref)
