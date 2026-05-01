@@ -1,6 +1,6 @@
 # UHVDB/toolkit
 
-> ⚠️ WARNING: UHVDB/toolkit is currently under development to reduce the memory/disk requirements for using and updating this database
+> ⚠️ WARNING: UHVDB/toolkit is under active development and external testing. Improved codebase and documentation coming soon!
 
 ## Introduction
 **UHVB/toolkit** is a Nextflow pipeline for updating and utilizing the Unified Human Virome Database
@@ -8,17 +8,17 @@
 ## Databases
 
 ### Current database
-| URL | Release     | Sequence count | Description |
-|-----|-------------|----------------|-------------|
-| | v5.0.0 | | Adds viruses from cystic fibrosis (CF) related MAGs and metagenome assemblies |
+| URL | Release     |  Description | Total | Unique | Genomovars | Species | Genera | Families | Proteins | Unique proteins |
+|-----|-------------|--------------|-------|--------|------------|---------|--------|----------|----------|-----------------|
+| https://zenodo.org/records/19831612 | 5.0.0 | Adds viruses from cystic fibrosis (CF) related MAGs and metagenome assemblies | 816,318 | 617,815 | 535,799 | 206,289 | 43,125 | 1,446 | 35,366,004 | 15,539,600 |
 
 ### Database history
-| URL | Release     | Sequence count | Description |
-|-----|-------------|----------------|-------------|
-| | v4.0.0 | | Adds viruses from human airway, urogenital, and skin metagenome assemblies. |
-| | v3.0.0 | | Adds viruses from 9 pre-existing human virus databases. |
-| | v2.0.0 | | Adds HQ+ uncertain viruses from UHGV. |
-| | v1.0.0 | | Initial release of UHVDB created from UHGV HQ+ confident viruses. |
+| URL | Release     |  Description | Total | Unique | Genomovars | Species | Genera | Families | Proteins | Unique proteins |
+|-----|-------------|--------------|-------|--------|------------|---------|--------|----------|----------|-----------------|
+| NA | 4.0.0 | Adds viruses from human airway, urogenital, and skin metagenome assemblies. | 760,806 | 575,497 | 508,382 | 199,442 | 41,354 | 1,444 | 33,738,652 | 15,139,316 |
+| NA | 3.0.0 | Adds viruses from 9 pre-existing human virus databases. | 562,910 | 405,961 | 362,846 | 144,742 | 34,920 | 1,247 | 24,756,438 | 1,0948,333 |
+| NA | 2.0.0 | Adds HQ+ uncertain viruses from UHGV. | 204,088 | 181,979 | 158,727 | 54,296 | 18,885 | 839 | 11,589,486 | 4,972,070 |
+| NA | 1.0.0 | Initial release of UHVDB created from UHGV HQ+ confident viruses. | 201,324 | 179,392 | 156,387 | 53,595 | 18,547 | 815 | 1,1195,711 | 4,911,827 |
 
 ## Pipeline Summary
 Below is a schematic overview of the UHVDB toolkit. For a more detailed explanation of each step, see the [introduction documentation](docs/introduction.md) file.
