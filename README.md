@@ -1,6 +1,7 @@
 # UHVDB/toolkit
 
-> ⚠️ WARNING: UHVDB/toolkit is under active development and external testing. Improved codebase and documentation coming soon!
+> [!WARNING]
+> UHVDB/toolkit is under active development and external testing. Only only singularity/Apptainer are currently supported. Stay tuned for an improved codebase, documentation, and Conda/Mamba/Docker functionality!
 
 ## Introduction
 **UHVB/toolkit** is a Nextflow pipeline for updating and utilizing the Unified Human Virome Database
@@ -8,13 +9,13 @@
 ## Databases
 
 ### Current database
-| URL | Release     |  Description | Total | Unique | Genomovars | Species | Genera | Families | Proteins | Unique proteins |
-|-----|-------------|--------------|-------|--------|------------|---------|--------|----------|----------|-----------------|
+| URL | Release     |  Description           | Total | Unique | Genomovars | Species | Genera | Families | Proteins | Unique proteins |
+|-----|-------------|------------------------|-------|--------|------------|---------|--------|----------|----------|-----------------|
 | https://zenodo.org/records/19831612 | 5.0.0 | Adds viruses from cystic fibrosis (CF) related MAGs and metagenome assemblies | 816,318 | 617,815 | 535,799 | 206,289 | 43,125 | 1,446 | 35,366,004 | 15,539,600 |
 
 ### Database history
-| URL | Release     |  Description | Total | Unique | Genomovars | Species | Genera | Families | Proteins | Unique proteins |
-|-----|-------------|--------------|-------|--------|------------|---------|--------|----------|----------|-----------------|
+| URL | Release     |  Description           | Total | Unique | Genomovars | Species | Genera | Families | Proteins | Unique proteins |
+|-----|-------------|------------------------|-------|--------|------------|---------|--------|----------|----------|-----------------|
 | NA | 4.0.0 | Adds viruses from human airway, urogenital, and skin metagenome assemblies. | 760,806 | 575,497 | 508,382 | 199,442 | 41,354 | 1,444 | 33,738,652 | 15,139,316 |
 | NA | 3.0.0 | Adds viruses from 9 pre-existing human virus databases. | 562,910 | 405,961 | 362,846 | 144,742 | 34,920 | 1,247 | 24,756,438 | 1,0948,333 |
 | NA | 2.0.0 | Adds HQ+ uncertain viruses from UHGV. | 204,088 | 181,979 | 158,727 | 54,296 | 18,885 | 839 | 11,589,486 | 4,972,070 |
