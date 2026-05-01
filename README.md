@@ -4,7 +4,9 @@
 > UHVDB/toolkit is under active development and external testing. Only only singularity/Apptainer are currently supported. Stay tuned for an improved codebase, documentation, and Conda/Mamba/Docker functionality!
 
 ## Introduction
-**UHVB/toolkit** is a Nextflow pipeline for updating and utilizing the Unified Human Virome Database
+**UHVB/toolkit** is a Nextflow pipeline for updating and utilizing the Unified Human Virome Database (UHVDB).
+
+UHVDB is a database containing 617,815 unique, high-quality viruses from human metagenomes that have been clustered and annotated with ICTV taxonomy, predicted hosts, predicted lifestyle, and protein function. The UHVDB/toolkit enables users to updated UHVDB with new virus sequences using a consistent virus classification, filtering, clustering, and annotation framework. Additionally, the UHVDB/toolkit utilizes UHVDB to taxonomically profile viruses (and bacteria) in shotgun metagenomes using sylph, and additionally uses CoverM to ensure high breadth of virus coverage. Detected viruses can then be categorized based on their potential activity in an effort to remove inactivated (cryptic) prophages from downstream analyses.
 
 ## Databases
 
@@ -22,7 +24,7 @@
 | NA | 1.0.0 | Initial release of UHVDB created from UHGV HQ+ confident viruses. | 201,324 | 179,392 | 156,387 | 53,595 | 18,547 | 815 | 1,1195,711 | 4,911,827 |
 
 ## Pipeline Summary
-Below is a schematic overview of the UHVDB toolkit. For a more detailed explanation of each step, see the [introduction documentation](docs/introduction.md) file.
+Below is a schematic overview of the UHVDB toolkit. For a more detailed explanation of each step, see the [introduction documentation](docs/introduction.md) file. **TO BE UPDATED**
 
 ## Usage
 
@@ -36,11 +38,11 @@ nextflow run UHVDB/toolkit -profile <singularity/institute>,test
 > [!WARNING]
 > Please provide pipeline parameters via the CLI or Nextflow `-params-file` option. Custom config files including those provided by the `-c` Nextflow option can be used to provide any configuration _**except for parameters**_; see [docs](https://nf-co.re/docs/usage/getting_started/configuration#custom-configuration-files).
 
-For more details and further functionality, please refer to the [usage documentation](docs/usage.md) and the [parameter documentation](docs/parameters.md).
+For more details and further functionality, please refer to the [usage documentation](docs/usage.md) and the [parameter documentation](docs/parameters.md). **TO BE UPDATED**
 
 ## Pipeline output
 
-For more details about the output files and reports, please refer to the [output documentation](docs/output.md).
+For more details about the output files and reports, please refer to the [output documentation](docs/output.md). **TO BE UPDATED**
 
 ## Future goals
 
@@ -68,7 +70,7 @@ For more details about the output files and reports, please refer to the [output
 
 ## Contributions and Support
 
-If you would like to contribute to this pipeline, please see the [`CONTRIBUTING.md`](.github/CONTRIBUTING.md) file.
+If you would like to contribute to this pipeline, please see the [`CONTRIBUTING.md`](.github/CONTRIBUTING.md) file. **TO BE UPDATED**
 
 ## Credits
 
@@ -76,7 +78,7 @@ UHVDB/toolkit was originally written by [Carson Miller](https://github.com/Carso
 
 ## Citations
 
-An extensive list of references for the tools used by the pipeline can be found in the [`CITATIONS.md`](CITATIONS.md) file.
+An extensive list of references for the tools used by the pipeline can be found in the [`CITATIONS.md`](CITATIONS.md) file. **TO BE UPDATED**
 
 You can cite the `nf-core` publication as follows:
 
