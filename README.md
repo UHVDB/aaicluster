@@ -6,7 +6,14 @@
 ## Introduction
 **UHVB/toolkit** is a Nextflow pipeline for updating and utilizing the Unified Human Virome Database (UHVDB).
 
-UHVDB is a database containing 617,815 unique, high-quality viruses from human metagenomes that have been clustered and annotated with ICTV taxonomy, predicted hosts, predicted lifestyle, and protein function. The UHVDB/toolkit enables users to updated UHVDB with new virus sequences using a consistent virus classification, filtering, clustering, and annotation framework. Additionally, the UHVDB/toolkit utilizes UHVDB to taxonomically profile viruses (and bacteria) in shotgun metagenomes using sylph, and additionally uses CoverM to ensure high breadth of virus coverage. Detected viruses can then be categorized based on their potential activity in an effort to remove inactivated (cryptic) prophages from downstream analyses.
+> UHVDB is a database containing 617,815 unique, high-quality viruses from human metagenomes that have been:
+> - clustered
+> - annotated with ICTV taxonomy
+> - assigned predicted hosts
+> - classified as temperate or virulent
+> - functionally annotated
+>
+> The UHVDB/toolkit enables users to update UHVDB with new virus sequences using a consistent virus classification, filtering, clustering, and annotation framework. Additionally, the UHVDB/toolkit utilizes UHVDB to taxonomically profile viruses (and bacteria) in shotgun metagenomes with sylph, and uses CoverM to ensure high breadth of virus coverage. Detected viruses can then be categorized based on their potential activity using a Random Forest Classifier in an effort to remove inactivated (cryptic) prophages from downstream analyses.
 
 ## Databases
 
