@@ -47,10 +47,12 @@ For more details about the output files and reports, please refer to the [output
 ### Low-hanging fruit (days to weeks to implement)
 - Add human-environment HQ+ viruses from [metaVR](https://doi.org/10.1093/nar/gkaf1283) and [VIRE](https://doi.org/10.1093/nar/gkaf1225) to UHVDB
 - Add co-assembly functionality to ASSEMBLYANALYZE and benchmark recovery vs single-sample assembly
+- Add detected bacterial species to CoverM alignment
 - Add instrain/profile + inStrain/compare within co-assembly groups
 - Run iPHoP on genomovar reps without a PHIST/spacer host
 - Use vCONTACT3 for taxonomic classification
 - Add DGRscan (ideally a more efficient Python3 version)
+- Add DefenseFinder and dbAPIs to protein annotations
 - Add Docker/mamba/conda functionality to pipeline
 
 ### Stretch goals (weeks to months to implement)
@@ -58,8 +60,6 @@ For more details about the output files and reports, please refer to the [output
     - Class-specific clustering and annotation
 - Investigate genomovar-level profiling
     - sylph (to prescreen contained genomovars) + CoverM (to determine breadth of coverage)
-- Improve lifestyle prediction
-    - Use complete integrated proviruses without identified integrase to find other Empathi/Phold signals (https://www.nature.com/articles/s41586-025-09786-2)
 - Investigate other signals of virus activity
    - Number of virus hallmarks/structural genes and their dN/dS relative to known active viruses (https://www.nature.com/articles/s41586-025-09614-7)
    - Presence of CRISPR spacer in short reads targeting UHVDB virus or assembled virus (https://doi.org/10.1101/2025.06.12.659409 )
