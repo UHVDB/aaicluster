@@ -21,6 +21,12 @@ workflow LIFESTYLE {
 
     main:
 
+    if ( file("${params.uhvdb_dir}/uhvdb_metadata.tsv.gz").exists() ) {
+        ch_uhvdb_metadata_tsv_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_metadata.tsv.gz")
+    } else {
+        ch_uhvdb_metadata_tsv_gz = channel.of([])
+    }
+
     //
     // MODULE: Split sequences for BACPHLIP
     //
@@ -60,7 +66,8 @@ workflow LIFESTYLE {
         pharokka_tsv_gz,
         phold_tsv_gz,
         empathi_csv_gz,
-        protein2hash_tsv_gz
+        protein2hash_tsv_gz,
+        ch_uhvdb_metadata_tsv_gz
     )
 
     ch_lifestyle_tsv_gz = UHVDB_LIFESTYLE.out.tsv_gz

@@ -138,10 +138,10 @@ workflow FUNCTION {
     //
     // MODULE: Extract new unique proteins by hash
     //
-    if ( !file("${params.uhvdb_dir}/uhvdb_proteinhash.tsv.gz").exists() ) {
+    if ( !file("${params.uhvdb_dir}/uhvdb_protein_annotations.tsv.gz").exists() ) {
         ch_uhvdb_prothash_tsv_gz = channel.of([])
     } else {
-        ch_uhvdb_prothash_tsv_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_proteinhash.tsv.gz")
+        ch_uhvdb_prothash_tsv_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_protein_annotations.tsv.gz")
             .map { tsv_gz -> [ tsv_gz ] }
     }
 

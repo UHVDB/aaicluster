@@ -3,7 +3,7 @@ process UHVDB_CATNOHEADER {
     label 'process_high'
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/54/54481f673ef3b37aa015a39d2ebef5e67d5559a104fee6b741b948e227e7f9b9/data"
     // Singularity: https://wave.seqera.io/view/builds/bd-ad38cc6b0f6e1c86_1?_gl=1*1bebhx1*_gcl_au*MTI1MzgxOTA5MC4xNzY4MjM1MzM1
-    publishDir "${params.output_dir}/uhvdb_${params.new_release_id}/", pattern: "uhvdb_*_gani.tsv.gz", mode: 'copy', overwrite: true, saveAs: { _filename -> "${meta.id}.${suffix}" }
+    publishDir "${params.output_dir}/uhvdb_${params.new_release_id}/", pattern: "uhvdb_*.tsv.gz", mode: 'copy', overwrite: true, saveAs: { _filename -> "${meta.id}.${suffix}" }
     
     input:
     tuple val(meta) , path(files, stageAs: 'input_files/*')   , val(suffix)

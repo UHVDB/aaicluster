@@ -19,6 +19,21 @@ def rmEmptyTsvs(ch_tsvs) {
     return ch_nonempty_tsvs
 }
 
+def rmEmptyFastAs(ch_fastas) {
+    def ch_nonempty_fastas = ch_fastas
+        .filter { _meta, fasta ->
+            try {
+                file(fasta).countFasta( limit: 1 ) > 0
+            } catch (java.util.zip.ZipException _e) {
+                log.debug "[rmEmptyFastAs]: ${fasta} is not in GZIP format, this is likely because it was cleaned with --remove_intermediate_files"
+                true
+            } catch (_EOFException) {
+                log.debug "[rmEmptyFastAs]: ${fasta} has an EOFException, this is likely an empty gzipped file."
+            }
+        }
+    return ch_nonempty_fastas
+}
+
 // MODULES
 include { DIAMOND_BLASTP as DIAMOND_NEWBLASTP   } from '../../../modules/local/diamond/blastp'
 include { DIAMOND_BLASTP2 as DIAMOND_OLDBLASTP  } from '../../../modules/local/diamond/blastp2'
@@ -47,7 +62,7 @@ workflow AAICLUSTER {
 
     main:
 
-    ch_old_species_reps_fna_gz = old_species_reps_fna_gz.map { _meta, fna_gz -> [ [ id: 'old_hq_hc_species' ], fna_gz ] }
+    ch_old_species_reps_fna_gz = rmEmptyFastAs(old_species_reps_fna_gz).map { _meta, fna_gz -> [ [ id: 'old_hq_hc_species' ], fna_gz ] }
 
     //
     // MODULE: Split virus genomes into smaller chunks for more efficient mapping
@@ -74,7 +89,7 @@ workflow AAICLUSTER {
     // MODULE: Make a DIAMOND database from old species representatives
     //
     DIAMOND_MAKEOLDDB(
-        old_species_reps_fna_gz
+        ch_old_species_reps_fna_gz
     )
 
     //
@@ -154,7 +169,7 @@ workflow AAICLUSTER {
         .map { _meta, tsv_gz -> [ tsv_gz ] }
         .mix(ch_uhvdb_new_rep_graph)
         .collect()
-        .map { tsv_gz -> [ [ id:'hq_hc_species_proteinsimilarity' ], tsv_gz, 'tsv.gz' ] }
+        .map { tsv_gz -> [ [ id:'uhvdb_proteinsimilarity' ], tsv_gz, 'tsv.gz' ] }
     UHVDB_CATNOHEADER(
         ch_catnoheader_input,
         "${params.output_dir}/${params.new_release_id}_outputs/aaicluster/"

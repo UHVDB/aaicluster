@@ -309,7 +309,7 @@ workflow {
     // 
     // SUBWORKFLOW: Align to ICTV references and assign taxonomy
     //
-    if ( params.run_taxonomy ) { // || params.run_update ) {
+    if ( params.run_taxonomy || params.run_update ) {
         TAXONOMY(
             ch_genomovar_new_reps_fna_gz,
             ch_new_classify_tsv_gz,
@@ -325,7 +325,7 @@ workflow {
     //
     // SUBWORKFLOW: Identify viruses containing in UHBDB genomes using PHIST
     //
-    if ( params.run_phist) { //|| params.run_update ) {
+    if ( params.run_phist || params.run_update ) {
         PHISTHOST(
             ch_genomovar_new_reps_fna_gz
         )
@@ -339,7 +339,7 @@ workflow {
     // 
     // SUBWORKFLOW: Align CRISPR spacesr to UHVDB genomes
     //
-    if ( params.run_crisprhost ) { //|| params.run_update ) {
+    if ( params.run_crisprhost || params.run_update ) {
         CRISPRHOST(
             ch_genomovar_new_reps_fna_gz
         )
@@ -353,7 +353,7 @@ workflow {
     //
     // SUBWORKFLOW: Predict proteins and align to UniProt, CARD, VFDB, DefenseFinder, PHROGs, and Empathi
     //
-    if ( params.run_function ) { //|| params.run_update ) {
+    if ( params.run_function || params.run_update ) {
         FUNCTION(
             ch_genomovar_new_reps_fna_gz
         )
@@ -392,7 +392,7 @@ workflow {
             ch_pharokka_tsv_gz,
             ch_phold_tsv_gz,
             ch_empathi_csv_gz,
-            ch_protein2hash_tsv_gz
+            ch_protein2hash_tsv_gz,
         )
         ch_lifestyle_tsv_gz = LIFESTYLE.out.lifestyle_tsv_gz
     } else {
@@ -409,6 +409,7 @@ workflow {
             ch_new_classify_tsv_gz,
             ch_new_hqfilter_tsv_gz,
             ch_new_hcfilter_tsv_gz,
+            ch_genomovars_gani_tsv_gz,
             ch_genomovars_info_tsv_gz,
             ch_ani_gani_tsv_gz,
             ch_ani_cluster_info_tsv_gz,

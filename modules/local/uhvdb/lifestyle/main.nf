@@ -11,6 +11,7 @@ process UHVDB_LIFESTYLE {
     tuple val(meta4), path(phold_tsv_gz)
     tuple val(meta5), path(empathi_csv_gz)
     tuple val(meta6), path(protein2hash_tsv_gz)
+    path(uhvdb_metadata_tsv_gz)
 
     output:
     tuple val(meta), path("${meta.id}_lifestyle.tsv.gz")    , emit: tsv_gz
@@ -18,6 +19,7 @@ process UHVDB_LIFESTYLE {
     path ".command.sh"                                      , emit: script
 
     script:
+    def uhvdb_metadata = uhvdb_metadata_tsv_gz.size() > 0 ? "--uhvdb_metadata ${uhvdb_metadata_tsv_gz}" : ""
     """
     ### Combine lifestyle data
     uhvdb_lifestyle.py \\
@@ -27,6 +29,7 @@ process UHVDB_LIFESTYLE {
         --phold_tsv ${phold_tsv_gz} \\
         --empathi_csv ${empathi_csv_gz} \\
         --protein2hash_tsv ${protein2hash_tsv_gz} \\
+        ${uhvdb_metadata} \\
         --output ${meta.id}_lifestyle.tsv
 
     ### Compress

@@ -75,7 +75,7 @@ workflow ANICLUSTER {
         // MODULE: Filter old graph to contain only new reps
         //
         UHVDB_REPGRAPH(
-            ch_uhvdb_graph.map { gani_gz -> [ [ id: 'uhvdb_gani_gz' ], gani_gz ] },
+            rmEmptyTsvs(ch_uhvdb_graph.map { gani_gz -> [ [ id: 'uhvdb_gani_gz' ], gani_gz ] }),
             new_fna_gz.combine(old_fna_gz).map { _meta, new_fna_file, old_fna_file -> [ [ id:'old_hq_hc_genomovars' ], new_fna_file, old_fna_file ] }
         )
         ch_rep_graph_gani_tsv_gz = UHVDB_REPGRAPH.out.gani_gz
@@ -84,7 +84,7 @@ workflow ANICLUSTER {
         // MODULE: Filter new2all graph to contain only new reps
         //
         UHVDB_REPGRAPH2(
-            VCLUST_NEW2ALL.out.gani_gz,
+            rmEmptyTsvs(VCLUST_NEW2ALL.out.gani_gz),
             new_fna_gz.combine(old_fna_gz)
             
         )
@@ -136,6 +136,7 @@ workflow ANICLUSTER {
             "${params.output_dir}/${params.new_release_id}_outputs/${cluster_level}_cluster/",
             "${cluster_level}"
         )
+        ch_old_reps_fna_gz = UHVDB_ANIREPS.out.old_fna_gz
     } else {
         UHVDB_ANIREPS(
             new_fna_gz.map { _meta, fna_gz -> [ [ id:'hq_hc_' + cluster_level ], fna_gz ] },
@@ -148,12 +149,13 @@ workflow ANICLUSTER {
             "${params.output_dir}/${params.new_release_id}_outputs/${cluster_level}_cluster/",
             "${cluster_level}"
         )
+        ch_old_reps_fna_gz = channel.of([[id:'hq_hc_' + cluster_level], file('NO_FILE')])
     }
 
     ch_ani_gani_tsv_gz = UHVDB_CATNOHEADER.out.combined
     ch_cluster_info_tsv_gz = UHVDB_ANIREPS.out.tsv_gz
     ch_new_reps_fna_gz = UHVDB_ANIREPS.out.new_fna_gz
-    ch_old_reps_fna_gz = UHVDB_ANIREPS.out.old_fna_gz
+    
 
     emit:
     gani_tsv_gz         = ch_ani_gani_tsv_gz

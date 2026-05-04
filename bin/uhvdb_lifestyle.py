@@ -44,6 +44,11 @@ def parse_args(args=None):
         help="Path to TSV file output by protein2hash.",
     )
     parser.add_argument(
+        "-u",
+        "--uhvdb_metadata",
+        help="Path to TSV file containing UHVDB metadata.",
+    )
+    parser.add_argument(
         "-o",
         "--output",
         help="Output TSV file containing lifestyle information for each virus.",
@@ -122,7 +127,7 @@ def main(args=None):
 
     # combine all results
     (
-        classify
+        pl.concat([classify, pl.read_csv(args.uhvdb_metadata, separator='\t', columns=['uhvdb_id', 'topology', 'provirus'])])
             .join(bacphlip, on='uhvdb_id', how='inner')
             .join(phrog_integrases, on='uhvdb_id', how='left')
             .join(phrog_integration_excision, on='uhvdb_id', how='left')

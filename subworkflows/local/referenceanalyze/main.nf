@@ -19,13 +19,14 @@ def rmEmptyTsvs(ch_tsvs) {
 }
 
 // MODULES
-include { COVERM_CONTIG     } from '../../../modules/local/coverm/contig'
-include { INSTRAIN_COMPARE  } from '../../../modules/local/instrain/compare'
-include { INSTRAIN_PROFILE  } from '../../../modules/local/instrain/profile'
-include { SYLPH_PROFILE     } from '../../../modules/local/sylph/profile'
-include { SYLPH_SKETCH      } from '../../../modules/local/sylph/sketch'
-include { SYLPH_TAX         } from '../../../modules/local/sylph/tax'
-include { SYLPH_TAXDOWNLOAD } from '../../../modules/local/sylph/taxdownload'
+include { COVERM_CONTIG             } from '../../../modules/local/coverm/contig'
+include { INSTRAIN_COMPARE          } from '../../../modules/local/instrain/compare'
+include { INSTRAIN_PROFILE          } from '../../../modules/local/instrain/profile'
+include { SYLPH_PROFILE             } from '../../../modules/local/sylph/profile'
+include { SYLPH_SKETCH              } from '../../../modules/local/sylph/sketch'
+include { SYLPH_TAX                 } from '../../../modules/local/sylph/tax'
+include { SYLPH_TAXDOWNLOAD         } from '../../../modules/local/sylph/taxdownload'
+include { UHVDB_REFERENCEACTIVITY   } from '../../../modules/local/uhvdb/referenceactivity'
 
 
 workflow REFERENCEANALYZE {
@@ -39,6 +40,11 @@ workflow REFERENCEANALYZE {
 
     // create channel from bacterial sylph sketch
     ch_bac_syldb  = channel.fromPath("${params.bacterial_sylph_db}")
+    ch_uhvdb_metadata_tsv_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_metadata.tsv.gz").first()
+
+    //
+    // MODULE: Build UHVDB species reps sketch
+    //
 
     // MODULE: Download sylph-tax database
     SYLPH_TAXDOWNLOAD()
@@ -73,16 +79,12 @@ workflow REFERENCEANALYZE {
         hq_virus_fna_gz.first()
     )
 
-    // //
-    // // MODULE: Assign activity score to each reference genome
-    // //
-    // UHVDB_REFERENCESCORE(
-    //     COVERM_CONTIG.out.tsv_gz, // breadth of coverage
-    //     channel.fromPath("${params.uhvdb_dir}/uhvdb_classify.tsv.gz").first(), // DTRs, genetic code
-    //     channel.fromPath("${params.uhvdb_dir}/uhvdb_hqfilter.tsv.gz").first(), // more accurate aai completeness estimates
-    //     channel.fromPath("${params.uhvdb_dir}/uhvdb_lifestyle.tsv.gz").first() // virulent identification
-    // )
-
-    // emit:
-    // activity_score_tsv       = UHVDB_ACTIVITYSCORE.out.tsv (for assembly-based analysis)
+    //
+    // MODULE: Assign activity tier to each reference genome
+    //
+    UHVDB_REFERENCEACTIVITY(
+        rmEmptyTsvs(SYLPH_PROFILE.out.tsv_gz),
+        rmEmptyTsvs(COVERM_CONTIG.out.tsv_gz),
+        ch_uhvdb_metadata_tsv_gz
+    )
 }

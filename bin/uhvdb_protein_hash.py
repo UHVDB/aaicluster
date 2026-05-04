@@ -42,7 +42,7 @@ def main(args=None):
 
     if args.input_uhvdb_prothash_tsv != '':
         # load UHVDB protein hashes (if provided)
-        uhvdb_prothash_df = pl.read_csv(args.input_uhvdb_prothash_tsv, separator='\t')
+        uhvdb_prothash_df = pl.read_csv(args.input_uhvdb_prothash_tsv, separator='\t', columns=['protein_id', 'hash'])
         uhvdb_hashes = set(
             uhvdb_prothash_df["hash"]
         )
