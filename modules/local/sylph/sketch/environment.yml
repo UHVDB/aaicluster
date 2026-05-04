@@ -2,4 +2,6 @@ channels:
 - conda-forge
 - bioconda
 dependencies:
+- bioconda::seqkit=2.13.0
+- bioconda::sylph-tax=1.9.0
 - bioconda::sylph=0.9.0

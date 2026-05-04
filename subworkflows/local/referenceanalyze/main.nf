@@ -41,10 +41,15 @@ workflow REFERENCEANALYZE {
     // create channel from bacterial sylph sketch
     ch_bac_syldb  = channel.fromPath("${params.bacterial_sylph_db}")
     ch_uhvdb_metadata_tsv_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_metadata.tsv.gz").first()
+    ch_uhvdb_unique_reps_fna_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_unique_reps.fna.gz").first()
 
     //
     // MODULE: Build UHVDB species reps sketch
     //
+    SYLPH_SKETCH(
+        ch_uhvdb_metadata_tsv_gz,
+        ch_uhvdb_unique_reps_fna_gz
+    )
 
     // MODULE: Download sylph-tax database
     SYLPH_TAXDOWNLOAD()

@@ -45,6 +45,9 @@ def rmNonMultiFastAs(ch_fastas, min) {
     return ch_nonempty_fastas
 }
 
+// MODULES
+include { UHVDB_DOWNLOAD           } from './modules/local/uhvdb/download'
+
 // SUBWORKFLOWS
 include { AAICLUSTER                } from './subworkflows/local/aaicluster'
 include { ASSEMBLE                  } from './subworkflows/local/assemble'
@@ -73,10 +76,6 @@ workflow {
     ch_input_fastqs_prefilt = channel.empty()
     ch_input_sra_prefilt    = channel.empty()
     ch_input_fastas         = channel.empty()
-
-    if (!file("${params.uhvdb_dir}/uhvdb_metadata.tsv.gz").exists()) {
-        log.warn "UHVDB directory is missing files and therefore cannot be updated"
-    }
 
     // Load input samplesheet (--input)
     if (params.input) {
@@ -180,6 +179,11 @@ workflow {
     } else {
         ch_assembly_fna_gz = channel.empty()
     }
+
+    //
+    // MODULE: Download UHVDB database
+    //
+    UHVDB_DOWNLOAD()
 
     //
     // SUBWORKFLOW: Download geNomad and CheckV databases
