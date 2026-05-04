@@ -33,13 +33,21 @@
 ## Pipeline Summary
 Below is a schematic overview of the UHVDB toolkit. For a more detailed explanation of each step, see the [introduction documentation](docs/introduction.md) file. **TO BE UPDATED**
 
-## Usage
+## Quick Start
 
-> [!NOTE]
-> If you are new to Nextflow and nf-core, please refer to [this page](https://nf-co.re/docs/usage/installation) on how to set-up Nextflow. Make sure to [test your setup](https://nf-co.re/docs/usage/introduction#how-to-run-a-pipeline) with `-profile test` before running the workflow on actual data.
-
+1. Install micromamba
 ```bash
-nextflow run UHVDB/toolkit -profile <institute>,test_update
+"${SHELL}" <(curl -L micro.mamba.pm/install.sh)
+```
+
+3. Create a Nextflow environment
+```bash
+micromamba create -n nextflow -c conda-forge -c bioconda nextflow=25.10.4 -y
+```
+
+5. Run the test profile
+```bash
+nextflow run UHVDB/toolkit -profile <institute/singularity>,test_update
 ```
 
 > [!WARNING]
