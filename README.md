@@ -13,7 +13,7 @@
 > - classified as temperate or virulent
 > - functionally annotated
 >
-> The UHVDB/toolkit enables users to update UHVDB with new virus sequences using a consistent virus classification, filtering, clustering, and annotation framework. Additionally, the UHVDB/toolkit utilizes UHVDB to taxonomically profile viruses (and bacteria) in shotgun metagenomes with sylph, and uses CoverM to ensure high breadth of virus coverage. Detected viruses can then be categorized based on their potential activity using a Random Forest Classifier in an effort to remove inactivated (cryptic) prophages from downstream analyses.
+> The UHVDB/toolkit enables users to update UHVDB with new virus sequences. Additionally, the UHVDB/toolkit utilizes UHVDB to taxonomically profile viruses in shotgun metagenomes with sylph, and uses CoverM to ensure high breadth of virus coverage.
 
 ## Databases
 
@@ -35,7 +35,37 @@
 </details>
 
 ## Pipeline Summary
-Below is a schematic overview of the UHVDB toolkit. For a more detailed explanation of each step, see the [introduction documentation](docs/introduction.md) file. **TO BE UPDATED**
+Below is a schematic overview of the UHVDB toolkit, followed by a brief explanation of each workflow in the toolkit.
+
+![UHVDB toolkit schematic](assets/uhvdb-diagram.png)
+
+<details>
+<summary><h3>UHVDB Update Subworkflows<h3></summary>
+
+1. PREPROCESS
+2. ASSEMBLE
+3. CLASSIFY
+4. HQFILTER
+5. HCFILTER
+6. DEREPLICATE
+7. ANICLUSTER
+8. AAICLUSTER
+9. TAXONOMY
+10. CRISPRHOST
+11. PHISTHOST
+12. FUNCTION
+13. LIFESTYLE
+14. UPDATE
+
+</details>
+
+<details>
+<summary><h3>Analysis Subworkflows<h3></summary>
+
+1. REFERENCEANALYZE
+2. ASSEMBLYANALYZE
+
+</details>
 
 ## Quick Start
 
