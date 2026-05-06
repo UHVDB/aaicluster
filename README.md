@@ -43,21 +43,36 @@ Below is a schematic overview of the UHVDB toolkit, followed by a brief explanat
 <summary><h3>UHVDB Update Subworkflows<h3></summary>
 
 1. PREPROCESS
+> Reads are downloaded using [xsra](https://github.com/arcinstitute/xsra), preprocessed with [fastp](https://github.com/opengene/fastp), human reads are removed with [deacon](https://github.com/bede/deacon), and reads are compressed using [spring](https://github.com/shubhamchandak94/SPRING)
 2. ASSEMBLE
+> Read sets from the same co-assembly group are concatenated and assembled using [megahit](https://github.com/voutcn/MEGAHIT)
 3. CLASSIFY
+> Assemblies are length filtered (>= 2 Kbp) with [seqkit](https://github.com/shenwei356/seqkit) and run through [geNomad](https://github.com/apcamargo/genomad). Then, sequences having a virus score < 0.7, no assigned ICTV class, or  < 10 Kbp (for Caudoviricetes) are removed. Inoviridae-specific filters (no minimum virus score and length between 4.5 - 12.5 Kbp) are also used.
+>
+> After geNomad filtering, sequences are run through [CheckV](https://bitbucket.org/berkeleylab/checkv/src/master/), and only sequences with an AAI-completeness >= 50%, a kmer frequency <= 1.2, and an AAI-completeness <= 150% are retained.
+>
+> After CheckV filtering, sequences are run through [viralVerify](https://github.com/ablab/viralVerify), and results from geNomad, CheckV, and viralVerify results are combined to assign a hybrid score to each sequence (>= 2: confident virus; 0-1: uncertain virus; < 0: non-viral).
 4. HQFILTER
+> DTR viruses (confident and uncertain) have their DTRs trimmed using [tr-trimmer](https://github.com/apcamargo/tr-trimmer), then are dereplicated and aligned to CheckV's database using [vClust](https://github.com/refresh-bio/vclust). Then, sequences representing a novel species (< 95% ANI or < 85% AF) are added to CheckV's database.
+>
+> After updating CheckV's database with novel DTRs, CheckV is re-run on all viruses. Only high-quality viruses (>= 90% AAI-completeness) are retained. 
 5. HCFILTER
+> High-quality viruses characterized as "uncertain" are searched against geNomad's database of virus and plasmid hallmark genes using [HMMER](https://github.com/EddyRivasLab/hmmer). Only sequences having >= 3 virus hallmarks and 0 plasmid hallmarks are retained.
+
 6. DEREPLICATE
-7. ANICLUSTER
-8. AAICLUSTER
-9. TAXONOMY
-10. CRISPRHOST
-11. PHISTHOST
-12. FUNCTION
-13. LIFESTYLE
-14. UPDATE
+
+7. 
+8. ANICLUSTER
+9. AAICLUSTER
+10. TAXONOMY
+11. CRISPRHOST
+12. PHISTHOST
+13. FUNCTION
+14. LIFESTYLE
+15. UPDATE
 
 </details>
+
 
 <details>
 <summary><h3>Analysis Subworkflows<h3></summary>
