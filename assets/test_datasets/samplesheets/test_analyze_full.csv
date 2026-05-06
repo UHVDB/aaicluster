@@ -1,0 +1,6 @@
+sample,source_db,project,group,biosample,acc,fastq_1,fastq_2,fna
+N101S0,no_source_db,PRJNA530252,group1,SAMN11310208,SRR8834029,,,
+N101S1,no_source_db,PRJNA530252,group1,SAMN11310209,SRR8834030,,,
+N101S2,no_source_db,PRJNA530252,group1,SAMN11310210,SRR8834031,,,
+N101S3,no_source_db,PRJNA530252,group1,SAMN11310211,SRR8834032,,,
+N101S4,no_source_db,PRJNA530252,group1,SAMN11310212,SRR8834033,,,
