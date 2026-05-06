@@ -40,7 +40,7 @@ Below is a schematic overview of the UHVDB toolkit, followed by a brief explanat
 ![UHVDB toolkit schematic](assets/uhvdb-diagram.png)
 
 <details>
-<summary><h3>UHVDB Update Subworkflows<h3></summary>
+<summary><h3>UHVDB Update Subworkflow Descriptions<h3></summary>
 
 1. PREPROCESS
 > Reads are downloaded using [xsra](https://github.com/arcinstitute/xsra), preprocessed with [fastp](https://github.com/opengene/fastp), human reads are removed with [deacon](https://github.com/bede/deacon), and reads are compressed using [spring](https://github.com/shubhamchandak94/SPRING)
@@ -100,7 +100,7 @@ Below is a schematic overview of the UHVDB toolkit, followed by a brief explanat
 
 
 <details>
-<summary><h3>Analysis Subworkflows<h3></summary>
+<summary><h3>Analysis Subworkflow Descriptions<h3></summary>
 
 1. REFERENCEANALYZE
 > Reads are taxonomically profiled using [sylph](https://github.com/bluenote-1577/sylph), with UHVDB and GTDB species representatives as references. Then, reads are aligned to detected UHVDB genomes using [CoverM](https://github.com/wwood/CoverM).
@@ -127,19 +127,76 @@ Below is a schematic overview of the UHVDB toolkit, followed by a brief explanat
 micromamba create -n nextflow -c conda-forge -c bioconda nextflow=25.10.4 -y
 ```
 
-5. Run the test profile
+4. Run the `test_update` profile to test updating UHVDB with the UHVDB/toolkit.
 ```bash
-nextflow run UHVDB/toolkit -profile <institute/singularity>,test_update
+nextflow run UHVDB/toolkit -profile singularity,test_analyze
 ```
 
-> [!WARNING]
-> Please provide pipeline parameters via the CLI or Nextflow `-params-file` option. Custom config files including those provided by the `-c` Nextflow option can be used to provide any configuration _**except for parameters**_; see [docs](https://nf-co.re/docs/usage/getting_started/configuration#custom-configuration-files).
+5. Run the `test_analyze` profile to test analyzing metagenomes with the UHVDB/toolkit.
+```bash
+nextflow run UHVDB/toolkit -profile singularity,test_analyze
+```
 
-For more details and further functionality, please refer to the [usage documentation](docs/usage.md) and the [parameter documentation](docs/parameters.md). **TO BE UPDATED**
+
+## Setup and Running the UHVDB/toolkit
+
+This section will lay out how to configure the UHVDB/toolkit for 1) adding new sequences to UHVDB 2) analyzing metagenomes with UHVDB
+
+> [!WARNING]
+> Adding new sequences to UHVDB will be very compute intensive. Only do this if you have access to an HPC. Our team is planning to update UHVDB periodically, particularly when other virus databases are released.
+
+<details>
+<summary><h3>Analysis Subworkflow Descriptions<h3></summary>
+    
+1. Create an input samplesheet
+> Unfortunately, this step is variable depending on the source of the sequences you are trying to add. For instance, if you want to mine a single FASTA file from a pre-existing virus database and add those sequences to UHVDB, the samplesheet may be as simple as:
+>
+> ```csv
+> sample,source_db,db_type,body_site,project,group,biosample,acc,fastq_1,fastq_2,fna
+> uhgv,UHGV,Database,Gut,uhgv,uhgv,,,,https://portal.nersc.gov/UHGV/genome_catalogs/uhgv_hq_plus.fna.gz
+> ```
+>
+> However, for mining hundreds or thousands of metagenomes, things can get much more complicated. We have [example scripts](/assets/mining-setup-scripts.ipynb) to use as inspiration, but ultimately the samplesheet will look something like this:
+> 
+> ```csv
+> sample,source_db,db_type,body_site,project,group,biosample,acc,fastq_1,fastq_2,fna
+> SRR16355214,LOGAN,Assembly,,uhvdb_update,uhvdb_update,,,,,s3://logan-pub/c/SRR16355214/SRR16355214.contigs.fa.zst
+> SRR17255824,LOGAN,Assembly,,uhvdb_update,uhvdb_update,,,,,s3://logan-pub/c/SRR17255824/SRR17255824.contigs.fa.zst
+> SRR18707710,LOGAN,Assembly,,uhvdb_update,uhvdb_update,,,,,s3://logan-pub/c/SRR18707710/SRR18707710.contigs.fa.zst
+> SAMEA3914866,SPIRE,Assembly,,uhvdb_update,uhvdb_update,,,,,https://spire.embl.de/download_assembly/SAMEA3914866
+> SAMEA3914864_1,SPIRE,Assembly,,uhvdb_update,uhvdb_update,,,,,https://spire.embl.de/download_assembly/SAMEA3914864
+> SAMEA3914864_2,SPIRE,Assembly,,uhvdb_update,uhvdb_update,,,,,https://spire.embl.de/download_assembly/SAMEA3914864
+> ERZ1022850,ENA,Assembly,Gut,uhvdb_update,uhvdb_update,,,,,https://ftp.sra.ebi.ac.uk/vol1/sequence/ERZ102/ERZ1022850/contig.fa.gz
+> ERZ1022851,ENA,Assembly,,uhvdb_update,uhvdb_update,,,,,https://ftp.sra.ebi.ac.uk/vol1/sequence/ERZ102/ERZ1022851/contig.fa.gz
+> ERZ1022855,ENA,Assembly,,uhvdb_update,uhvdb_update,,,,,https://ftp.sra.ebi.ac.uk/vol1/sequence/ERZ102/ERZ1022855/contig.fa.gz
+> SAMD00002817,ATB,Assembly,,uhvdb_update,uhvdb_update,,,,,s3://allthebacteria-assemblies/SAMD00002817.fa.gz
+> SAMD00003131,ATB,Assembly,,uhvdb_update,uhvdb_update,,,,,s3://allthebacteria-assemblies/SAMD00003131.fa.gz
+> SAMN35363042,ATB,Assembly,Skin,uhvdb_update,uhvdb_update,,,,,s3://allthebacteria-assemblies/SAMN35363042.fa.gz
+> .
+> .
+> .
+> <thousands of rows here>
+> ```
+
+3. Create an institutional config file
+   
+4. Run the pipeline
+   
+5. Request to add updated version of UHVDB to the [UHVDB Zenodo community](https://zenodo.org/communities/uhvdb/records?q=&l=list&p=1&s=10&sort=newest)
+
+</details>
+
+### Analyzing metagenomes with UHVDB
 
 ## Pipeline output
 
-For more details about the output files and reports, please refer to the [output documentation](docs/output.md). **TO BE UPDATED**
+This section will explain the UHVDB/toolkit's primariy outputs when 1) adding new sequences to UHVDB 2) analyzing metagenomes with UHVDB
+
+### Adding new sequences to UHVDB
+> [!WARNING]
+> Adding new sequences to UHVDB will be very compute intensive. Only do this if you have access to an HPC. Our team is planning to update UHVDB periodically, particularly when other virus databases are released.
+
+### Analyzing metagenomes with UHVDB
 
 ## Future goals
 
