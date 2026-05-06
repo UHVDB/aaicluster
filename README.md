@@ -57,19 +57,44 @@ Below is a schematic overview of the UHVDB toolkit, followed by a brief explanat
 >
 > After updating CheckV's database with novel DTRs, CheckV is re-run on all viruses. Only high-quality viruses (>= 90% AAI-completeness) are retained. 
 5. HCFILTER
-> High-quality viruses characterized as "uncertain" are searched against geNomad's database of virus and plasmid hallmark genes using [HMMER](https://github.com/EddyRivasLab/hmmer). Only sequences having >= 3 virus hallmarks and 0 plasmid hallmarks are retained.
-
+> High-quality viruses characterized as "uncertain" are searched against geNomad's database of virus and plasmid hallmark genes using [HMMER](https://github.com/EddyRivasLab/hmmer). Only sequences having >= 3 virus hallmarks and 0 plasmid hallmarks are re-classified as "confident" viruses.
 6. DEREPLICATE
-
-7. 
-8. ANICLUSTER
-9. AAICLUSTER
-10. TAXONOMY
-11. CRISPRHOST
-12. PHISTHOST
-13. FUNCTION
-14. LIFESTYLE
-15. UPDATE
+> High-quality, confident viruses are dereplicated into unique sequences with [seq-hasher](https://github.com/apcamargo/seq-hasher). Sequences sharing a hash with a previous UHVDB sequence are not analyzed any further, while new sequences are assigned a new ID with the pattern `UHVDB-*`.
+>
+> Pairwise alignments for all new and previous unique UHVDB sequences are performed with vClust. Only alignments with >= 99.5% ANI and 100% AF are retained, and input into [MCL](https://github.com/micans/mcl) for genomovar clustering. The longest DTR is selected as the genomovar representative. When no DTR is present, the sequences with the most CheckV viral genes (tiebreaker being the closest to CheckV's expected length) is chosen as the representative.
+7. ANICLUSTER
+> Pairwise alignments for all new and previous genomovar representatives are performed with vClust, filtered to retain only those with >= 95% ANI and 85% AF, and cluster into species with MCL. Representatives are chosen in the same manner as for genomovars.
+8. AAICLUSTER
+> ORFs are predicted from species representatives using [pyrodigal-gv](https://github.com/althonos/pyrodigal-gv). Then, pairwise alignments for all proteins from new and old species representatives are performed with [DIAMOND](https://github.com/bbuchfink/diamond).
+>
+> Self-scores are calculated by summing the bitscores from all self-alignments. Protein similarity values are calculated by dividing the summed bitscore for a genome pair by the self score.
+>
+> All pairwise protein similarity values >= 5.5 are input into MCL to cluster the dataset at the family level. Then, intra-family genome pairs are filtered to only those having >= 32% protein similarity, which are then clustered at the subfamily level. This is repeated for the genus (65% protein similarity) and subgenus (80% protein similarity) levels.
+9. TAXONOMY
+> ICTV sequences are downloaded using [ICTVtaxablast](https://github.com/ICTV-Virus-Knowledgebase/ICTVtaxablast) and ORFs are predicted with pyrodigal-gv.
+>
+> ORFs are predicted from UHVDB genomovar representatives and aligned to ICTV ORFs using DIAMOND. Protein similarity values are calculated as described in the AAICLUSTER subworkflow.
+>
+> The taxonomy of the ICTV genome with the highest protein similarity is assigned to each genomovar representative if the protein similarity.
+10. CRISPRHOST
+> CRISPR spacers from the [VIRE](https://spire.embl.de/vire/) are aligned to UHVDB genomovar representatives using [SpacerExtractor](https://code.jgi.doe.gov/SRoux/spacerextractor) requiring <= 1 mismatch across the length of the spacer.
+>
+> Then, the lowest host rank having >= 70% agreement across all CRISPR connections is identified.
+11. PHISTHOST
+> MAGs from human samples in [mOTUs-DB](https://motus-db.org) and isolates assigned to the same genera as these MAGs are searched for genomovar representative containment using [PHIST](https://github.com/refresh-bio/PHIST)
+>
+> Then, the lowest host rank having >= 70% agreement across all PHIST connections is identified.
+12. FUNCTION
+> 
+> ORFs from all genomovar representatives are predicted using pyrodigal-gv.
+>
+> To link proteins to UniProt/InterPro IDs, these ORFs are annotated using [Bakta](https://github.com/oschwengers/bakta) with an additional DIAMOND search against [UniRef50](https://www.uniprot.org/help/uniref) representatives having a virus taxonomy. ORFs having < 30% AAI or < 80% bidirectional coverage to a Bakta/UniRef50 protein, are searched against [BFVD](https://bfvd.foldseek.com), the [viral Alphafold database](https://vad.atkinson-lab.com), and [vFOLD](https://vogdb.org) using [foldseek](https://github.com/steineggerlab/foldseek). ORFs having a foldseek bidirectional coverage < 90% are run through [InterProScan](https://github.com/ebi-pf-team/interproscan).
+>
+> To link proteins to phage-specific functions, all ORFs are analyzed using [pharokka](https://github.com/gbouras13/pharokka). Those unannotated by pharokka are run through [Phold](https://github.com/gbouras13/phold). Additionally, all ORFs are run through [EmPATHi](https://huggingface.co/AlexandreBoulay/EmPATHi).
+13. LIFESTYLE
+> Unique sequences are designated as integrated or unintegrated using geNomad and CheckV. Then, [BACPHLIP](https://github.com/adamhockenberry/bacphlip) is run on all genomovar representatives. Finally, each genomovar representative is analyzed for the presence of an integration-related PHROG/EmPATHi protein.
+14. UPDATE
+> Outputs from all subworkflows and the prior UHVDB release are combined into one metadata and one protein annotations file. These files, along with the unique genome and protein sequences are output into a new release directory.
 
 </details>
 
@@ -78,7 +103,15 @@ Below is a schematic overview of the UHVDB toolkit, followed by a brief explanat
 <summary><h3>Analysis Subworkflows<h3></summary>
 
 1. REFERENCEANALYZE
+> Reads are taxonomically profiled using [sylph](https://github.com/bluenote-1577/sylph), with UHVDB and GTDB species representatives as references. Then, reads are aligned to detected UHVDB genomes using [CoverM](https://github.com/wwood/CoverM).
+>
+> For each sample, UHVDB species activity confidence tiers are assigned using a random forest classifier with only features not requiring assembly (i.e. breadth of coverage, BACPHLIP virulent score, a DTR representative... etc)
 2. ASSEMBLYANALYZE
+> Reads are aligned to their associated assemblies and analyzed for prophage excision/circularization with [mVIRs](https://github.com/SushiLab/mVIRs). Then, elevated prophage coverage is determined using [PropagAtE](https://github.com/AnantharamanLab/PropagAtE) with the same assembly-read pairs.
+>
+> Assemblies are linked to UHVDB species by aligning all assemblies to UHVDB species representatives with vClust.
+>
+> For each sample, UHVDB species activity confidence tiers are assigned using a random forest classifier with assembly-specific features included (i.e. assembled DTR, mVIRs excision, PropagAtE prophage-to-host ratio... etc)
 
 </details>
 
