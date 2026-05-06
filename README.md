@@ -13,7 +13,7 @@
 > - classified as temperate or virulent
 > - functionally annotated
 >
-> The UHVDB/toolkit enables users to update UHVDB with new virus sequences using a consistent virus classification, filtering, clustering, and annotation framework. Additionally, the UHVDB/toolkit utilizes UHVDB to taxonomically profile viruses (and bacteria) in shotgun metagenomes with sylph, and uses CoverM to ensure high breadth of virus coverage. Detected viruses can then be categorized based on their potential activity using a Random Forest Classifier in an effort to remove inactivated (cryptic) prophages from downstream analyses.
+> The UHVDB/toolkit enables users to update UHVDB with new virus sequences. Additionally, the UHVDB/toolkit utilizes UHVDB to taxonomically profile viruses in shotgun metagenomes with sylph, and uses CoverM to ensure high breadth of virus coverage.
 
 ## Databases
 
@@ -22,7 +22,9 @@
 |-----|-------------|------------------------|-------|--------|------------|---------|--------|----------|----------|-----------------|
 | https://zenodo.org/records/19831612 | 5.0.0 | Adds viruses from cystic fibrosis (CF) related MAGs and metagenome assemblies | 816,318 | 617,815 | 535,799 | 206,289 | 43,125 | 1,446 | 35,366,004 | 15,539,600 |
 
-### Database history
+<details>
+<summary><h3>Database history<h3></summary>
+
 | URL | Release     |  Description           | Total | Unique | Genomovars | Species | Genera | Families | Proteins | Unique proteins |
 |-----|-------------|------------------------|-------|--------|------------|---------|--------|----------|----------|-----------------|
 | NA | 4.0.0 | Adds viruses from human airway, urogenital, and skin metagenome assemblies. | 760,806 | 575,497 | 508,382 | 199,442 | 41,354 | 1,444 | 33,738,652 | 15,139,316 |
@@ -30,16 +32,56 @@
 | NA | 2.0.0 | Adds HQ+ uncertain viruses from UHGV. | 204,088 | 181,979 | 158,727 | 54,296 | 18,885 | 839 | 11,589,486 | 4,972,070 |
 | NA | 1.0.0 | Initial release of UHVDB created from UHGV HQ+ confident viruses. | 201,324 | 179,392 | 156,387 | 53,595 | 18,547 | 815 | 1,1195,711 | 4,911,827 |
 
+</details>
+
 ## Pipeline Summary
-Below is a schematic overview of the UHVDB toolkit. For a more detailed explanation of each step, see the [introduction documentation](docs/introduction.md) file. **TO BE UPDATED**
+Below is a schematic overview of the UHVDB toolkit, followed by a brief explanation of each workflow in the toolkit.
 
-## Usage
+![UHVDB toolkit schematic](assets/uhvdb-diagram.png)
 
-> [!NOTE]
-> If you are new to Nextflow and nf-core, please refer to [this page](https://nf-co.re/docs/usage/installation) on how to set-up Nextflow. Make sure to [test your setup](https://nf-co.re/docs/usage/introduction#how-to-run-a-pipeline) with `-profile test` before running the workflow on actual data.
+<details>
+<summary><h3>UHVDB Update Subworkflows<h3></summary>
 
+1. PREPROCESS
+2. ASSEMBLE
+3. CLASSIFY
+4. HQFILTER
+5. HCFILTER
+6. DEREPLICATE
+7. ANICLUSTER
+8. AAICLUSTER
+9. TAXONOMY
+10. CRISPRHOST
+11. PHISTHOST
+12. FUNCTION
+13. LIFESTYLE
+14. UPDATE
+
+</details>
+
+<details>
+<summary><h3>Analysis Subworkflows<h3></summary>
+
+1. REFERENCEANALYZE
+2. ASSEMBLYANALYZE
+
+</details>
+
+## Quick Start
+
+1. Install micromamba
 ```bash
-nextflow run UHVDB/toolkit -profile <institute>,test_update
+"${SHELL}" <(curl -L micro.mamba.pm/install.sh)
+```
+
+3. Create a Nextflow environment
+```bash
+micromamba create -n nextflow -c conda-forge -c bioconda nextflow=25.10.4 -y
+```
+
+5. Run the test profile
+```bash
+nextflow run UHVDB/toolkit -profile <institute/singularity>,test_update
 ```
 
 > [!WARNING]
