@@ -138,7 +138,7 @@ nextflow run UHVDB/toolkit -profile singularity,test_analyze
 ```
 
 
-## Setup and Running the UHVDB/toolkit
+## User Guide for the UHVDB/toolkit
 
 This section will lay out how to configure the UHVDB/toolkit for 1) adding new sequences to UHVDB 2) analyzing metagenomes with UHVDB
 
@@ -146,17 +146,17 @@ This section will lay out how to configure the UHVDB/toolkit for 1) adding new s
 > Adding new sequences to UHVDB will be very compute intensive. Only do this if you have access to an HPC. Our team is planning to update UHVDB periodically, particularly when other virus databases are released.
 
 <details>
-<summary><h3>Analysis Subworkflow Descriptions<h3></summary>
+<summary><h3>User guide for updating UHVDB<h3></summary>
     
 1. Create an input samplesheet
-> Unfortunately, this step is variable depending on the source of the sequences you are trying to add. For instance, if you want to mine a single FASTA file from a pre-existing virus database and add those sequences to UHVDB, the samplesheet may be as simple as:
+> This step can be variable. For example, if you want to mine a pre-existing virus database FASTA and add those sequences to UHVDB, the samplesheet can be as simple as:
 >
 > ```csv
 > sample,source_db,db_type,body_site,project,group,biosample,acc,fastq_1,fastq_2,fna
 > uhgv,UHGV,Database,Gut,uhgv,uhgv,,,,https://portal.nersc.gov/UHGV/genome_catalogs/uhgv_hq_plus.fna.gz
 > ```
 >
-> However, for mining hundreds or thousands of metagenomes, things can get much more complicated. We have [example scripts](/assets/mining-setup-scripts.ipynb) to use as inspiration, but ultimately the samplesheet will look something like this:
+> However, for mining thousands of metagenomes, things can get much more complicated. These [example scripts](/assets/mining-setup-scripts.ipynb) can be used as inspiration, and the samplesheet will likely look something like this:
 > 
 > ```csv
 > sample,source_db,db_type,body_site,project,group,biosample,acc,fastq_1,fastq_2,fna
@@ -178,15 +178,69 @@ This section will lay out how to configure the UHVDB/toolkit for 1) adding new s
 > <thousands of rows here>
 > ```
 
-3. Create an institutional config file
-   
-4. Run the pipeline
-   
-5. Request to add updated version of UHVDB to the [UHVDB Zenodo community](https://zenodo.org/communities/uhvdb/records?q=&l=list&p=1&s=10&sort=newest)
+2. Create an institutional config file
+> To run this pipeline on an HPC, you want to make an institutional profile. This file will specify the executor, queue, partition... etc that Nextflow will use on your HPC. We provide an [example profile](./conf/institutions/uw_hyak.config), and many more examples can be found on [nf-core](https://github.com/nf-core/configs/tree/master/conf).
+
+3. Run the pipeline
+> After creating the samplesheet and config file, you can run the pipeline as follows:
+> ```bash
+> nextflow run UHVDB/toolkit \
+> -r main \
+> -latest \
+> -c <path_to_config_file> \
+> --input <path_to_samplesheet> \
+> --output_dir <path_to_output_dir> \
+> --db_dir <path_to_where_databases_will_be_stored> \
+> --run_update
+> ```
+> This command will automatically download databases, Singularity/Apptainer containers, and create the files for an updated UHVDB database!
+>
+**IF YOU HAVE ALREADY RUN THE PIPELINE, RE-USE THE EXISTING `--db_dir`, IT WILL SAVE A LOT OF TIME AND ~300 GB OF DISK!**
+
+4. Ensure that all necessary output files have been created.
+> The following files are required for a UHVDB release:
+> 1. `<output_dir>/uhvdb/uhvdb_metadata.tsv.gz`:
+> 2. `<output_dir>/uhvdb/uhvdb_unique_reps.fna.gz`:
+> 3. `<output_dir>/uhvdb/uhvdb_protein_annotations.tsv.gz`:
+> 4. `<output_dir>/uhvdb/uhvdb_protein.faa.gz`:
+> 5. `<output_dir>/uhvdb/uhvdb_proteinsimilarity.tsv.gz`:
+> 6. `<output_dir>/uhvdb/uhvdb_genomovars_gani.tsv.gz`:
+> 7. `<output_dir>/uhvdb/uhvdb_species_gani.tsv.gz`:
+>
+> Intermediate output files created by this pipeline are stored in the `<output_dir>/outputs/` directory.
+
+5. Request to add the updated database to the [UHVDB Zenodo community](https://zenodo.org/communities/uhvdb/records?q=&l=list&p=1&s=10&sort=newest)
+> 1. Download the above UHVDB files locally (should be 20 - 30 GB)
+> 2. Go to the [UHVDB Zenodo community](https://zenodo.org/communities/uhvdb/records?q=&l=list&p=1&s=10&sort=newest) *Create a Zenodo account if you do not have one*
+> 3. Press the green `New upload` button
+> 4. Add each UHVDB file via "Drag and drop" or the `Upload files` button.
+> 5. Fill out metadata field to the best of your ability (These can be changed/fixed later)
+> 6. Once the files have been uploaded and the fields filled out, press the blue `Submit for review` button
+> 7. Send an email to `carsonjm@uw.edu`, post in the Slack, create a [GitHub issue](https://github.com/UHVDB/toolkit/issues/new/choose) in the UHVDB/toolkit, or all three to get an Administrator to review the request.
 
 </details>
 
-### Analyzing metagenomes with UHVDB
+<details>
+<summary><h3>User guide for metagenome analyses<h3></summary>
+
+1. Create an input samplesheet
+> To create an analysis samplesheet, you MUST have a sample ID and either FASTQ files or an SRA Run Accession ID (i.e. SRR16355214). An assembly FASTA file can also be included if available. Additionally, an analysis "group" can be specified and used for co-assembly and/or longitudinal analyses (inStrain compare). Below is an example samplesheet.
+>
+> ```csv
+> sample,project,group,biosample,acc,fastq_1,fastq_2,fna
+> N101S0,PRJNA530252,group1,SAMN11310208,SRR8834029,,,
+> N101S1,PRJNA530252,group1,SAMN11310209,SRR8834030,,,
+> N101S2,PRJNA530252,group1,SAMN11310210,SRR8834031,,,
+> N101S3,PRJNA530252,group1,SAMN11310211,SRR8834032,,,
+> N101S4,PRJNA530252,group1,SAMN11310212,SRR8834033,,,
+> ```
+>
+> Do not be afraid to run large scale analyses (thousands of samples) with this pipeline. Reads downloaded from SRA are SPRING compressed, which enabled us to analyze ~2,000 airway metagenomes and store these reads using only ~150 GB of disk!
+> 
+
+2. Create an institutional config file
+> To run this pipeline on an HPC, you want to make an institutional profile. This file will specify the executor, queue, partition... etc that Nextflow will use on your HPC. We provide an [example profile](./conf/institutions/uw_hyak.config), and many more examples can be found on [nf-core](https://github.com/nf-core/configs/tree/master/conf).
+</details>
 
 ## Pipeline output
 
