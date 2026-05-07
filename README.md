@@ -231,7 +231,7 @@ This section will lay out how to use the UHVDB/toolkit to 1) update UHVDB 2) ana
 
 2. Create an institutional config file
 > To run this pipeline on an HPC, you should make an institutional profile. This file will specify the executor, queue, partition... etc that Nextflow will use on your HPC. We provide an [example profile](./conf/institutions/uw_hyak.config), and many more examples can be found on [nf-core](https://github.com/nf-core/configs/tree/master/conf).
-</details>
+
 
 3. Run the pipeline
 > After creating the samplesheet and config file, you can run the analysis pipeline as follows:
@@ -255,15 +255,22 @@ This section will lay out how to use the UHVDB/toolkit to 1) update UHVDB 2) ana
 
 4. Analyze the outputs
 > After the pipeline has completed, the following files will be generated:
-> 
+
+</details>
 
 ## Future goals
 
-### In Progress
+<details>
+<summary><h3>In Progress<h3></summary>
+
 - Add human-environment HQ+ viruses from [metaVR](https://doi.org/10.1093/nar/gkaf1283) and [VIRE](https://doi.org/10.1093/nar/gkaf1225) to UHVDB
 - Add co-assembly functionality to ASSEMBLYANALYZE and benchmark recovery vs single-sample assembly
 
-### Low-hanging fruit (days to weeks to implement)
+</details>
+
+<details>
+<summary><h3>Low-hanging Fruit (days - weeks)<h3></summary>
+
 - Add detected bacterial species to CoverM alignment
 - Add instrain/profile + inStrain/compare within co-assembly groups
 - Add Pilea to estimate bacterial growth rate via peak-to-trough (PTR)
@@ -276,8 +283,12 @@ This section will lay out how to use the UHVDB/toolkit to 1) update UHVDB 2) ana
 - Investigate genomovar-level profiling (use genomovar reps in sylph/CoverM instead of species reps)
 - Update UHBDB to include HRGM2, HROM, and SPIRE genomes
     - Update GTDB taxonomic assignments to r232 with skani
+ 
+</details>
 
-### Stretch goals (weeks to months to implement)
+<details>
+<summary><h3>Ambitious Goals (weeks - months)<h3></summary>
+
 - Add RNA viruses to UHVDB
     - ICTV Class-specific clustering and annotation workflows?
 - Investigate other signals of virus activity
@@ -287,6 +298,8 @@ This section will lay out how to use the UHVDB/toolkit to 1) update UHVDB 2) ana
 - Identify CRISPR spacers in all UHBDB genomes
 - Make pipeline adhere to nf-core guidelines as closely as possible
 - Add nf-tests to pipeline
+
+</details>
 
 ## Contributions and Support
 
