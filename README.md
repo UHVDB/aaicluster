@@ -1,7 +1,14 @@
 # UHVDB/toolkit
 
+[![Cite Publication](https://img.shields.io/badge/Cite%20Us!-Cite%20Publication-orange)](https://doi.org/10.64898/2026.05.01.722327)
+[![Cite with Zenodo](http://img.shields.io/badge/DOI-10.5281/zenodo.19831611-1073c8?labelColor=000000)](https://doi.org/10.5281/zenodo.19831611)
+[![Get help on Slack](http://img.shields.io/badge/slack-uhvdb-4A154B?labelColor=000000&logo=slack)](https://join.slack.com/t/uhvdb/shared_invite/zt-3x7msmig7-T1QMnbuZe2RAf_FBNIj_qg)
+
+
 > [!WARNING]
 > UHVDB/toolkit is under active development and external testing. Only only singularity/Apptainer are currently supported. Stay tuned for an improved codebase, documentation, and Conda/Mamba/Docker functionality!
+
+
 
 ## Introduction
 **UHVB/toolkit** is a Nextflow pipeline for updating and utilizing the Unified Human Virome Database (UHVDB).
@@ -40,45 +47,62 @@ Below is a schematic overview of the UHVDB toolkit, followed by a brief explanat
 ![UHVDB toolkit schematic](assets/uhvdb-diagram.png)
 
 <details>
-<summary><h3>UHVDB Update Subworkflows<h3></summary>
+<summary><h3>UHVDB Update Subworkflow Descriptions<h3></summary>
 
 1. PREPROCESS
-> Reads are downloaded using [xsra](https://github.com/arcinstitute/xsra), preprocessed with [fastp](https://github.com/opengene/fastp), human reads are removed with [deacon](https://github.com/bede/deacon), and reads are compressed using [spring](https://github.com/shubhamchandak94/SPRING)
+> - Reads are downloaded using [xsra](https://github.com/arcinstitute/xsra), preprocessed with [fastp](https://github.com/opengene/fastp), human reads are removed with [deacon](https://github.com/bede/deacon), and reads are compressed using [spring](https://github.com/shubhamchandak94/SPRING)
 2. ASSEMBLE
-> Read sets from the same co-assembly group are concatenated and assembled using [megahit](https://github.com/voutcn/MEGAHIT)
+> - Read sets from the same co-assembly group are concatenated and assembled using [megahit](https://github.com/voutcn/MEGAHIT)
 3. CLASSIFY
-> Assemblies are length filtered (>= 2 Kbp) with [seqkit](https://github.com/shenwei356/seqkit) and run through [geNomad](https://github.com/apcamargo/genomad). Then, sequences having a virus score < 0.7, no assigned ICTV class, or  < 10 Kbp (for Caudoviricetes) are removed. Inoviridae-specific filters (no minimum virus score and length between 4.5 - 12.5 Kbp) are also used.
->
-> After geNomad filtering, sequences are run through [CheckV](https://bitbucket.org/berkeleylab/checkv/src/master/), and only sequences with an AAI-completeness >= 50%, a kmer frequency <= 1.2, and an AAI-completeness <= 150% are retained.
->
-> After CheckV filtering, sequences are run through [viralVerify](https://github.com/ablab/viralVerify), and results from geNomad, CheckV, and viralVerify results are combined to assign a hybrid score to each sequence (>= 2: confident virus; 0-1: uncertain virus; < 0: non-viral).
+> - Assemblies are length filtered (>= 2 Kbp) with [seqkit](https://github.com/shenwei356/seqkit) and run through [geNomad](https://github.com/apcamargo/genomad). Then, sequences having a virus score < 0.7, no assigned ICTV class, or  < 10 Kbp (for Caudoviricetes) are removed. Inoviridae-specific filters (no minimum virus score and length between 4.5 - 12.5 Kbp) are also used.
+> - After geNomad filtering, sequences are run through [CheckV](https://bitbucket.org/berkeleylab/checkv/src/master/), and only sequences with an AAI-completeness >= 50%, a kmer frequency <= 1.2, and an AAI-completeness <= 150% are retained.
+> - After CheckV filtering, sequences are run through [viralVerify](https://github.com/ablab/viralVerify), and results from geNomad, CheckV, and viralVerify results are combined to assign a hybrid score to each sequence (>= 2: confident virus; 0-1: uncertain virus; < 0: non-viral).
 4. HQFILTER
-> DTR viruses (confident and uncertain) have their DTRs trimmed using [tr-trimmer](https://github.com/apcamargo/tr-trimmer), then are dereplicated and aligned to CheckV's database using [vClust](https://github.com/refresh-bio/vclust). Then, sequences representing a novel species (< 95% ANI or < 85% AF) are added to CheckV's database.
->
-> After updating CheckV's database with novel DTRs, CheckV is re-run on all viruses. Only high-quality viruses (>= 90% AAI-completeness) are retained. 
+> - DTR viruses (confident and uncertain) have their DTRs trimmed using [tr-trimmer](https://github.com/apcamargo/tr-trimmer), then are dereplicated and aligned to CheckV's database using [vClust](https://github.com/refresh-bio/vclust). Then, sequences representing a novel species (< 95% ANI or < 85% AF) are added to CheckV's database.
+> - After updating CheckV's database with novel DTRs, CheckV is re-run on all viruses. Only high-quality viruses (>= 90% AAI-completeness) are retained. 
 5. HCFILTER
-> High-quality viruses characterized as "uncertain" are searched against geNomad's database of virus and plasmid hallmark genes using [HMMER](https://github.com/EddyRivasLab/hmmer). Only sequences having >= 3 virus hallmarks and 0 plasmid hallmarks are retained.
-
+> - High-quality viruses characterized as "uncertain" are searched against geNomad's database of virus and plasmid hallmark genes using [HMMER](https://github.com/EddyRivasLab/hmmer). Only sequences having >= 3 virus hallmarks and 0 plasmid hallmarks are re-classified as "confident" viruses.
 6. DEREPLICATE
-
-7. 
-8. ANICLUSTER
-9. AAICLUSTER
-10. TAXONOMY
-11. CRISPRHOST
-12. PHISTHOST
-13. FUNCTION
-14. LIFESTYLE
-15. UPDATE
+> - High-quality, confident viruses are dereplicated into unique sequences with [seq-hasher](https://github.com/apcamargo/seq-hasher). Sequences sharing a hash with a previous UHVDB sequence are not analyzed any further, while new sequences are assigned a new ID with the pattern `UHVDB-*`.
+> - Pairwise alignments for all new and previous unique UHVDB sequences are performed with vClust. Only alignments with >= 99.5% ANI and 100% AF are retained, and input into [MCL](https://github.com/micans/mcl) for genomovar clustering. The longest DTR is selected as the genomovar representative. When no DTR is present, the sequences with the most CheckV viral genes (tiebreaker being the closest to CheckV's expected length) is chosen as the representative.
+7. ANICLUSTER
+> - Pairwise alignments for all new and previous genomovar representatives are performed with vClust, filtered to retain only those with >= 95% ANI and 85% AF, and cluster into species with MCL. Representatives are chosen in the same manner as for genomovars.
+8. AAICLUSTER
+> - ORFs are predicted from species representatives using [pyrodigal-gv](https://github.com/althonos/pyrodigal-gv). Then, pairwise alignments for all proteins from new and old species representatives are performed with [DIAMOND](https://github.com/bbuchfink/diamond).
+> - Self-scores are calculated by summing the bitscores from all self-alignments. Protein similarity values are calculated by dividing the summed bitscore for a genome pair by the self score.
+> - All pairwise protein similarity values >= 5.5 are input into MCL to cluster the dataset at the family level. Then, intra-family genome pairs are filtered to only those having >= 32% protein similarity, which are then clustered at the subfamily level. This is repeated for the genus (65% protein similarity) and subgenus (80% protein similarity) levels.
+9. TAXONOMY
+> - ICTV sequences are downloaded using [ICTVtaxablast](https://github.com/ICTV-Virus-Knowledgebase/ICTVtaxablast) and ORFs are predicted with pyrodigal-gv.
+> - ORFs are predicted from UHVDB genomovar representatives and aligned to ICTV ORFs using DIAMOND. Protein similarity values are calculated as described in the AAICLUSTER subworkflow.
+> - The taxonomy of the ICTV genome with the highest protein similarity is assigned to each genomovar representative if the protein similarity.
+10. CRISPRHOST
+> - CRISPR spacers from the [VIRE](https://spire.embl.de/vire/) are aligned to UHVDB genomovar representatives using [SpacerExtractor](https://code.jgi.doe.gov/SRoux/spacerextractor) requiring <= 1 mismatch across the length of the spacer.
+> - Then, the lowest host rank having >= 70% agreement across all CRISPR connections is identified.
+11. PHISTHOST
+> - MAGs from human samples in [mOTUs-DB](https://motus-db.org) and isolates assigned to the same genera as these MAGs are searched for genomovar representative containment using [PHIST](https://github.com/refresh-bio/PHIST)
+> - Then, the lowest host rank having >= 70% agreement across all PHIST connections is identified.
+12. FUNCTION
+> - ORFs from all genomovar representatives are predicted using pyrodigal-gv.
+> - To link proteins to UniProt/InterPro IDs, these ORFs are annotated using [Bakta](https://github.com/oschwengers/bakta) with an additional DIAMOND search against [UniRef50](https://www.uniprot.org/help/uniref) representatives having a virus taxonomy. ORFs having < 30% AAI or < 80% bidirectional coverage to a Bakta/UniRef50 protein, are searched against [BFVD](https://bfvd.foldseek.com), the [viral Alphafold database](https://vad.atkinson-lab.com), and [vFOLD](https://vogdb.org) using [foldseek](https://github.com/steineggerlab/foldseek). ORFs having a foldseek bidirectional coverage < 90% are run through [InterProScan](https://github.com/ebi-pf-team/interproscan)
+> - To link proteins to phage-specific functions, all ORFs are analyzed using [pharokka](https://github.com/gbouras13/pharokka). Those unannotated by pharokka are run through [Phold](https://github.com/gbouras13/phold). Additionally, all ORFs are run through [EmPATHi](https://huggingface.co/AlexandreBoulay/EmPATHi).
+13. LIFESTYLE
+> - Unique sequences are designated as integrated or unintegrated using geNomad and CheckV. Then, [BACPHLIP](https://github.com/adamhockenberry/bacphlip) is run on all genomovar representatives. Finally, each genomovar representative is analyzed for the presence of an integration-related PHROG/EmPATHi protein.
+14. UPDATE
+> - Outputs from all subworkflows and the prior UHVDB release are combined into one metadata and one protein annotations file. These files, along with the unique genome and protein sequences are output into a new release directory.
 
 </details>
 
 
 <details>
-<summary><h3>Analysis Subworkflows<h3></summary>
+<summary><h3>Analysis Subworkflow Descriptions<h3></summary>
 
 1. REFERENCEANALYZE
+> - Reads are taxonomically profiled using [sylph](https://github.com/bluenote-1577/sylph), with UHVDB and GTDB species representatives as references. Then, reads are aligned to detected UHVDB genomes using [CoverM](https://github.com/wwood/CoverM).
+> - For each sample, UHVDB species activity confidence tiers are assigned using a random forest classifier with only features not requiring assembly (i.e. breadth of coverage, BACPHLIP virulent score, a DTR representative... etc)
 2. ASSEMBLYANALYZE
+> - Reads are aligned to their associated assemblies and analyzed for prophage excision/circularization with [mVIRs](https://github.com/SushiLab/mVIRs). Then, elevated prophage coverage is determined using [PropagAtE](https://github.com/AnantharamanLab/PropagAtE) with the same assembly-read pairs.
+> - Assemblies are linked to UHVDB species by aligning all assemblies to UHVDB species representatives with vClust.
+> - For each sample, UHVDB species activity confidence tiers are assigned using a random forest classifier with assembly-specific features included (i.e. assembled DTR, mVIRs excision, PropagAtE prophage-to-host ratio... etc)
 
 </details>
 
@@ -94,47 +118,179 @@ Below is a schematic overview of the UHVDB toolkit, followed by a brief explanat
 micromamba create -n nextflow -c conda-forge -c bioconda nextflow=25.10.4 -y
 ```
 
-5. Run the test profile
+4. Run the `test_update` profile to test updating UHVDB with the UHVDB/toolkit.
 ```bash
-nextflow run UHVDB/toolkit -profile <institute/singularity>,test_update
+nextflow run UHVDB/toolkit -profile singularity,test_analyze
 ```
 
+5. Run the `test_analyze` profile to test analyzing metagenomes with the UHVDB/toolkit.
+```bash
+nextflow run UHVDB/toolkit -profile singularity,test_analyze
+```
+
+
+## User Guides for the UHVDB/toolkit
+
+This section will lay out how to use the UHVDB/toolkit to 1) update UHVDB 2) analyze metagenomes with UHVDB
+
 > [!WARNING]
-> Please provide pipeline parameters via the CLI or Nextflow `-params-file` option. Custom config files including those provided by the `-c` Nextflow option can be used to provide any configuration _**except for parameters**_; see [docs](https://nf-co.re/docs/usage/getting_started/configuration#custom-configuration-files).
+> Adding new sequences to UHVDB will be very compute intensive. Only do this if you have access to an HPC. Our team is planning to update UHVDB periodically, particularly when other virus databases are released.
 
-For more details and further functionality, please refer to the [usage documentation](docs/usage.md) and the [parameter documentation](docs/parameters.md). **TO BE UPDATED**
+<details>
+<summary><h3>User guide for updating UHVDB<h3></summary>
+    
+1. Create an input samplesheet
+> This step can be variable. For example, if you want to mine a pre-existing virus database FASTA and add those sequences to UHVDB, the samplesheet can be as simple as:
+>
+> ```csv
+> sample,source_db,db_type,body_site,project,group,biosample,acc,fastq_1,fastq_2,fna
+> uhgv,UHGV,Database,Gut,uhgv,uhgv,,,,https://portal.nersc.gov/UHGV/genome_catalogs/uhgv_hq_plus.fna.gz
+> ```
+>
+> However, for mining thousands of metagenomes, things can get much more complicated. These [example scripts](/assets/mining-setup-scripts.ipynb) can be used as inspiration, and the samplesheet will likely look something like this:
+> 
+> ```csv
+> sample,source_db,db_type,body_site,project,group,biosample,acc,fastq_1,fastq_2,fna
+> SRR16355214,LOGAN,Assembly,,uhvdb_update,uhvdb_update,,,,,s3://logan-pub/c/SRR16355214/SRR16355214.contigs.fa.zst
+> SRR17255824,LOGAN,Assembly,,uhvdb_update,uhvdb_update,,,,,s3://logan-pub/c/SRR17255824/SRR17255824.contigs.fa.zst
+> SRR18707710,LOGAN,Assembly,,uhvdb_update,uhvdb_update,,,,,s3://logan-pub/c/SRR18707710/SRR18707710.contigs.fa.zst
+> SAMEA3914866,SPIRE,Assembly,,uhvdb_update,uhvdb_update,,,,,https://spire.embl.de/download_assembly/SAMEA3914866
+> SAMEA3914864_1,SPIRE,Assembly,,uhvdb_update,uhvdb_update,,,,,https://spire.embl.de/download_assembly/SAMEA3914864
+> SAMEA3914864_2,SPIRE,Assembly,,uhvdb_update,uhvdb_update,,,,,https://spire.embl.de/download_assembly/SAMEA3914864
+> ERZ1022850,ENA,Assembly,Gut,uhvdb_update,uhvdb_update,,,,,https://ftp.sra.ebi.ac.uk/vol1/sequence/ERZ102/ERZ1022850/contig.fa.gz
+> ERZ1022851,ENA,Assembly,,uhvdb_update,uhvdb_update,,,,,https://ftp.sra.ebi.ac.uk/vol1/sequence/ERZ102/ERZ1022851/contig.fa.gz
+> ERZ1022855,ENA,Assembly,,uhvdb_update,uhvdb_update,,,,,https://ftp.sra.ebi.ac.uk/vol1/sequence/ERZ102/ERZ1022855/contig.fa.gz
+> SAMD00002817,ATB,Assembly,,uhvdb_update,uhvdb_update,,,,,s3://allthebacteria-assemblies/SAMD00002817.fa.gz
+> SAMD00003131,ATB,Assembly,,uhvdb_update,uhvdb_update,,,,,s3://allthebacteria-assemblies/SAMD00003131.fa.gz
+> SAMN35363042,ATB,Assembly,Skin,uhvdb_update,uhvdb_update,,,,,s3://allthebacteria-assemblies/SAMN35363042.fa.gz
+> .
+> .
+> .
+> <thousands of rows here>
+> ```
 
-## Pipeline output
+2. Create an institutional config file
+> To run this pipeline on an HPC, you should make an institutional profile. This file will specify the executor, queue, partition... etc that Nextflow will use on your HPC. We provide an [example profile](./conf/institutions/uw_hyak.config), and many more examples can be found on [nf-core](https://github.com/nf-core/configs/tree/master/conf).
 
-For more details about the output files and reports, please refer to the [output documentation](docs/output.md). **TO BE UPDATED**
+3. Run the pipeline
+> After creating the samplesheet and config file, you can run the update pipeline as follows:
+> ```bash
+> nextflow run UHVDB/toolkit \
+> -r main \
+> -latest \
+> -c <path_to_config_file> \
+> --input <path_to_samplesheet> \
+> --output_dir <path_to_output_dir> \
+> --db_dir <path_to_where_databases_will_be_stored> \
+> --run_update
+> ```
+> This command will automatically download databases + Singularity/Apptainer containers, and create the files for an updated UHVDB database!
+>
+**IF YOU HAVE ALREADY RUN THE PIPELINE, RE-USE THE EXISTING `--db_dir`, IT WILL SAVE A LOT OF TIME AND ~300 GB OF DISK!**
+
+4. Ensure that all necessary output files have been created.
+> The following files are required for a UHVDB release:
+> 1. `<output_dir>/uhvdb/uhvdb_metadata.tsv.gz`:
+> 2. `<output_dir>/uhvdb/uhvdb_unique_reps.fna.gz`:
+> 3. `<output_dir>/uhvdb/uhvdb_protein_annotations.tsv.gz`:
+> 4. `<output_dir>/uhvdb/uhvdb_protein.faa.gz`:
+> 5. `<output_dir>/uhvdb/uhvdb_proteinsimilarity.tsv.gz`:
+> 6. `<output_dir>/uhvdb/uhvdb_genomovars_gani.tsv.gz`:
+> 7. `<output_dir>/uhvdb/uhvdb_species_gani.tsv.gz`:
+>
+> Intermediate output files created by this pipeline are stored in the `<output_dir>/outputs/` directory.
+
+5. Request to add the updated database to the [UHVDB Zenodo community](https://zenodo.org/communities/uhvdb/records?q=&l=list&p=1&s=10&sort=newest)
+> 1. Download the above UHVDB files locally (should be 20 - 30 GB)
+> 2. Go to the [UHVDB Zenodo community](https://zenodo.org/communities/uhvdb/records?q=&l=list&p=1&s=10&sort=newest) *Create a Zenodo account if you do not have one*
+> 3. Press the green `New upload` button
+> 4. Add each UHVDB file via "Drag and drop" or the `Upload files` button.
+> 5. Fill out metadata field to the best of your ability (These can be changed/fixed later)
+> 6. Once the files have been uploaded and the fields filled out, press the blue `Submit for review` button
+> 7. Send an email to `carsonjm@uw.edu`, post in the [Slack](https://join.slack.com/t/uhvdb/shared_invite/zt-3x7msmig7-T1QMnbuZe2RAf_FBNIj_qg), create a [GitHub issue](https://github.com/UHVDB/toolkit/issues/new/choose) in the UHVDB/toolkit, or all three to get an Administrator to review the request.
+
+</details>
+
+<details>
+<summary><h3>User guide for metagenome analyses<h3></summary>
+
+1. Create an input samplesheet
+> To create an analysis samplesheet, you MUST have a sample ID and either FASTQ files or an SRA Run Accession ID (i.e. SRR16355214). *An assembly FASTA file can also be included if available.* Below is an example samplesheet.>
+> ```csv
+> sample,project,group,biosample,acc,fastq_1,fastq_2,fna
+> N101S0,PRJNA530252,group1,SAMN11310208,SRR8834029,,,
+> N101S1,PRJNA530252,group1,SAMN11310209,SRR8834030,,,
+> N101S2,PRJNA530252,group1,SAMN11310210,SRR8834031,,,
+> N101S3,PRJNA530252,group1,SAMN11310211,SRR8834032,,,
+> N101S4,PRJNA530252,group1,SAMN11310212,SRR8834033,,,
+> ```
+> If you want to perform co-assembly or run inStrain compare on groups of sample, the `group` field must also be included.
+>
+> Do not be afraid to run large scale analyses (thousands of samples) with this pipeline. Reads downloaded from SRA are SPRING compressed, which enabled us to analyze ~2,000 airway metagenomes and store these reads using only ~150 GB of disk!
+> 
+
+2. Create an institutional config file
+> To run this pipeline on an HPC, you should make an institutional profile. This file will specify the executor, queue, partition... etc that Nextflow will use on your HPC. We provide an [example profile](./conf/institutions/uw_hyak.config), and many more examples can be found on [nf-core](https://github.com/nf-core/configs/tree/master/conf).
+</details>
+
+3. Run the pipeline
+> After creating the samplesheet and config file, you can run the analysis pipeline as follows:
+> ```bash
+> nextflow run UHVDB/toolkit \
+> -r main \
+> -latest \
+> -c <path_to_config_file> \
+> --input <path_to_samplesheet> \
+> --output_dir <path_to_output_dir> \
+> --db_dir <path_to_where_databases_will_be_stored> \
+> --run_analyze
+> ```
+> This command will automatically:
+> 1. download/preprocess reads
+> 2. assemble reads and classify viral assemblies
+> 3. taxonomically profile reads with sylph + CoverM
+> 4. identify circularized/excised prophages with mVIRs
+> 5. identify induced prophages with PropagAtE
+> 6. Assign each detected species to an activity confidence tier (Precision values: No prediction = ~30%; Low = 50%; Medium= 75%; High = 90%)
+
+4. Analyze the outputs
+> After the pipeline has completed, the following files will be generated:
+> 
 
 ## Future goals
 
-### Low-hanging fruit (days to weeks to implement)
+### In Progress
 - Add human-environment HQ+ viruses from [metaVR](https://doi.org/10.1093/nar/gkaf1283) and [VIRE](https://doi.org/10.1093/nar/gkaf1225) to UHVDB
 - Add co-assembly functionality to ASSEMBLYANALYZE and benchmark recovery vs single-sample assembly
+
+### Low-hanging fruit (days to weeks to implement)
 - Add detected bacterial species to CoverM alignment
 - Add instrain/profile + inStrain/compare within co-assembly groups
-- Run iPHoP on genomovar reps without a PHIST/spacer host
+- Add Pilea to estimate bacterial growth rate via peak-to-trough (PTR)
+- Add iPHoP for genomovar reps not having a PHIST or spacer host prediction
 - Use vCONTACT3 for taxonomic classification
 - Add DGRscan (ideally a more efficient Python3 version)
 - Add DefenseFinder and dbAPIs to protein annotations
-- Add Docker/mamba/conda functionality to pipeline
+- Add Docker/mamba/conda functionality to the entire pipeline
+- Update pipeline to adhere to Nextflow 26.04 syntax
+- Investigate genomovar-level profiling (use genomovar reps in sylph/CoverM instead of species reps)
+- Update UHBDB to include HRGM2, HROM, and SPIRE genomes
+    - Update GTDB taxonomic assignments to r232 with skani
 
 ### Stretch goals (weeks to months to implement)
 - Add RNA viruses to UHVDB
-    - Class-specific clustering and annotation
-- Investigate genomovar-level profiling
-    - sylph (to prescreen contained genomovars) + CoverM (to determine breadth of coverage)
+    - ICTV Class-specific clustering and annotation workflows?
 - Investigate other signals of virus activity
    - Number of virus hallmarks/structural genes and their dN/dS relative to known active viruses (https://www.nature.com/articles/s41586-025-09614-7)
    - Presence of CRISPR spacer in short reads targeting UHVDB virus or assembled virus (https://doi.org/10.1101/2025.06.12.659409 )
    - Presence of a virus species (or genomovar) in a highly-enriched dataset (https://doi.org/10.1101/2024.02.19.580813)
+- Identify CRISPR spacers in all UHBDB genomes
+- Make pipeline adhere to nf-core guidelines as closely as possible
 - Add nf-tests to pipeline
 
 ## Contributions and Support
 
-If you would like to contribute to this pipeline, please see the [`CONTRIBUTING.md`](.github/CONTRIBUTING.md) file. **TO BE UPDATED**
+If you would like to contribute to this database/pipeline, please join the [Slack](https://join.slack.com/t/uhvdb/shared_invite/zt-3x7msmig7-T1QMnbuZe2RAf_FBNIj_qg), post in the [GitHub Discussions](https://github.com/UHVDB/toolkit/discussions), or create a [GitHub Issue](https://github.com/UHVDB/toolkit/issues).
 
 ## Credits
 
