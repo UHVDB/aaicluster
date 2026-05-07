@@ -17,10 +17,10 @@ process UHVDB_DOWNLOAD {
     script:
     """
     ### Download UHVDB files
-    wget https://zenodo.org/api/records/19956287/files-archive -O uhvdb_v5.0.0.zip
+    wget https://zenodo.org/api/records/19956287/files-archive -O uhvdb.zip
 
     ### Extract UHVDB files
-    unzip uhvdb_v5.0.0.zip
+    unzip uhvdb.zip
 
     ### Rename files
     mv *_metadata.tsv.gz uhvdb_metadata.tsv.gz
@@ -29,9 +29,9 @@ process UHVDB_DOWNLOAD {
     mv *_proteinsimilarity.tsv.gz uhvdb_proteinsimilarity.tsv.gz
     mv *_genomovars_gani.tsv.gz uhvdb_genomovars_gani.tsv.gz
     mv *_species_gani.tsv.gz uhvdb_species_gani.tsv.gz
-    mv *_protein.faa.gz uhvdb_proteins.faa.gz
+    mv *_protein*.faa.gz uhvdb_proteins.faa.gz
 
     ### Cleanup
-    rm uhvdb_v5.0.0.zip
+    rm uhvdb.zip
     """
 }

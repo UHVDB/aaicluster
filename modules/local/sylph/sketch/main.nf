@@ -3,7 +3,7 @@ process SYLPH_SKETCH {
     label 'process_super_high'
     storeDir "${params.uhvdb_dir}"
 
-    conda "${moduleDir}/environment.yml"
+    conda (workflow.containerEngine in ['singularity', 'apptainer', 'docker'] ? null : "${moduleDir}/environment.yml")
     container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
         'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/25/254e877a7a978b77e6f90e80fb5d90f652b03299357d5dab4501135f81a3995b/data' :
         'community.wave.seqera.io/library/seqkit_sylph-tax_sylph_csvtk:c957b741203d19a5' }"

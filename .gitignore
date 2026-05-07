@@ -10,3 +10,4 @@ databases/*
 test_*/
 __pycache__/
 **/zenodo/*
+*.pyc
