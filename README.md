@@ -1,7 +1,14 @@
 # UHVDB/toolkit
 
+[![Cite Publication](https://img.shields.io/badge/Cite%20Us!-Cite%20Publication-orange)](https://doi.org/10.64898/2026.05.01.722327)
+[![Cite with Zenodo](http://img.shields.io/badge/DOI-10.5281/zenodo.19831611-1073c8?labelColor=000000)](https://doi.org/10.5281/zenodo.19831611)
+[![Get help on Slack](http://img.shields.io/badge/slack-uhvdb-4A154B?labelColor=000000&logo=slack)](https://join.slack.com/t/uhvdb/shared_invite/zt-3x7msmig7-T1QMnbuZe2RAf_FBNIj_qg)
+
+
 > [!WARNING]
 > UHVDB/toolkit is under active development and external testing. Only only singularity/Apptainer are currently supported. Stay tuned for an improved codebase, documentation, and Conda/Mamba/Docker functionality!
+
+
 
 ## Introduction
 **UHVB/toolkit** is a Nextflow pipeline for updating and utilizing the Unified Human Virome Database (UHVDB).
@@ -200,7 +207,7 @@ This section will lay out how to use the UHVDB/toolkit to 1) update UHVDB 2) ana
 > 4. Add each UHVDB file via "Drag and drop" or the `Upload files` button.
 > 5. Fill out metadata field to the best of your ability (These can be changed/fixed later)
 > 6. Once the files have been uploaded and the fields filled out, press the blue `Submit for review` button
-> 7. Send an email to `carsonjm@uw.edu`, post in the Slack, create a [GitHub issue](https://github.com/UHVDB/toolkit/issues/new/choose) in the UHVDB/toolkit, or all three to get an Administrator to review the request.
+> 7. Send an email to `carsonjm@uw.edu`, post in the [Slack](https://join.slack.com/t/uhvdb/shared_invite/zt-3x7msmig7-T1QMnbuZe2RAf_FBNIj_qg), create a [GitHub issue](https://github.com/UHVDB/toolkit/issues/new/choose) in the UHVDB/toolkit, or all three to get an Administrator to review the request.
 
 </details>
 
@@ -283,7 +290,7 @@ This section will lay out how to use the UHVDB/toolkit to 1) update UHVDB 2) ana
 
 ## Contributions and Support
 
-If you would like to contribute to this pipeline, please see the [`CONTRIBUTING.md`](.github/CONTRIBUTING.md) file. **TO BE UPDATED**
+If you would like to contribute to this database/pipeline, please join the [Slack](https://join.slack.com/t/uhvdb/shared_invite/zt-3x7msmig7-T1QMnbuZe2RAf_FBNIj_qg), post in the [GitHub Discussions](https://github.com/UHVDB/toolkit/discussions), or create a [GitHub Issue](https://github.com/UHVDB/toolkit/issues).
 
 ## Credits
 
