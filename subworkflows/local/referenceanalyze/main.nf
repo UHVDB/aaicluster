@@ -23,10 +23,9 @@ include { COVERM_CONTIG             } from '../../../modules/local/coverm/contig
 include { INSTRAIN_COMPARE          } from '../../../modules/local/instrain/compare'
 include { INSTRAIN_PROFILE          } from '../../../modules/local/instrain/profile'
 include { SYLPH_PROFILE             } from '../../../modules/local/sylph/profile'
-// include { SYLPH_SKETCH              } from '../../../modules/local/sylph/sketch'
 include { SYLPH_TAX                 } from '../../../modules/local/sylph/tax'
 include { SYLPH_TAXDOWNLOAD         } from '../../../modules/local/sylph/taxdownload'
-// include { UHVDB_REFERENCEACTIVITY   } from '../../../modules/local/uhvdb/referenceactivity'
+include { UHVDB_REFERENCEACTIVITY   } from '../../../modules/local/uhvdb/referenceactivity'
 
 
 workflow REFERENCEANALYZE {
@@ -41,18 +40,13 @@ workflow REFERENCEANALYZE {
     // create channel from bacterial sylph sketch
     ch_bac_syldb  = channel.fromPath("${params.bacterial_sylph_db}")
     ch_uhvdb_metadata_tsv_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_metadata.tsv.gz").first()
-    ch_uhvdb_unique_reps_fna_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_unique_reps.fna.gz").first()
 
-    // //
-    // // MODULE: Build UHVDB species reps sketch
-    // //
-    // SYLPH_SKETCH(
-    //     ch_uhvdb_metadata_tsv_gz,
-    //     ch_uhvdb_unique_reps_fna_gz
-    // )
-
+    //
     // MODULE: Download sylph-tax database
-    SYLPH_TAXDOWNLOAD()
+    //
+    SYLPH_TAXDOWNLOAD(
+        ch_uhvdb_metadata_tsv_gz
+    )
 
     //
     // MODULE: Identify contained genomes with sylph
@@ -69,7 +63,7 @@ workflow REFERENCEANALYZE {
     SYLPH_TAX(
         rmEmptyTsvs(SYLPH_PROFILE.out.tsv_gz),
         SYLPH_TAXDOWNLOAD.out.db,
-        channel.fromPath("${params.uhvdb_dir}/uhvdb_sylph_metadata.tsv.gz").first(),
+        SYLPH_TAXDOWNLOAD.out.tsv_gz,
         "${params.bacterial_sylph_meta}"
     )
 
@@ -84,12 +78,18 @@ workflow REFERENCEANALYZE {
         hq_virus_fna_gz.first()
     )
 
-    // //
-    // // MODULE: Assign activity tier to each reference genome
-    // //
-    // UHVDB_REFERENCEACTIVITY(
-    //     rmEmptyTsvs(SYLPH_PROFILE.out.tsv_gz),
-    //     rmEmptyTsvs(COVERM_CONTIG.out.tsv_gz),
-    //     ch_uhvdb_metadata_tsv_gz
-    // )
+    //
+    // MODULE: Assign activity tier to each reference genome
+    //
+    UHVDB_REFERENCEACTIVITY(
+        rmEmptyTsvs(SYLPH_TAX.out.tsv_gz).combine(rmEmptyTsvs(COVERM_CONTIG.out.tsv_gz), by:0),
+        ch_uhvdb_metadata_tsv_gz,
+        "${projectDir}/assets/models/phage_activity_model_full.joblib",
+        "${projectDir}/assets/models/phage_model_metadata_full.joblib"
+    )
+
+    emit:
+    coverm_tsv_gz = rmEmptyTsvs(COVERM_CONTIG.out.tsv_gz)
+    sylph_tax_tsv_gz = rmEmptyTsvs(SYLPH_TAX.out.tsv_gz)
+    activity_tsv_gz = UHVDB_REFERENCEACTIVITY.out.tsv_gz
 }

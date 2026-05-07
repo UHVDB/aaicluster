@@ -54,7 +54,7 @@ workflow LIFESTYLE {
     ch_catheader_input = BACPHLIP.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_genomovars_bacphlip' ], tsv_gz, 1, 'tsv.gz' ] }
     UHVDB_CATHEADER(
         ch_catheader_input,
-        "${params.output_dir}/${params.new_release_id}_outputs/lifestyle"
+        "${params.output_dir}/outputs/lifestyle"
     )
 
     //

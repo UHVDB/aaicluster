@@ -3,9 +3,7 @@ process DIPPER_UNALIGNED {
     label 'process_gpu'
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/a0/a08b1c0eee51d2d0bd1dc461d636ae9f5ee0a642c64aa354e7c8f0e5eb735651/data"
     // Singularity: https://wave.seqera.io/view/builds/bd-44b81846f9b14458_1?_gl=1*gmwsbu*_gcl_au*NTUzODYxMTI2LjE3Njc2NTE5OTY.
-    storeDir "${params.output_dir}/${params.new_release_id}/compare/phylogeny"
     
-
     input:
     tuple val(meta) , path(fna_gz), path(nwk_gz)
 

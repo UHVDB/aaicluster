@@ -279,7 +279,7 @@ workflow CLASSIFY {
     ch_catheader_input = UHVDB_VIRUSFILTER.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:"new_mq_plus_classify" ], tsv_gz, 1, 'tsv.gz' ] }
     UHVDB_CATHEADER(
         ch_catheader_input,
-        "${params.output_dir}/${params.new_release_id}_outputs/classify/"
+        "${params.output_dir}/outputs/classify/"
     )
 
     //
@@ -288,7 +288,7 @@ workflow CLASSIFY {
     ch_catnoheader_input = UHVDB_VIRUSFILTER.out.fna_gz.map { _meta, fasta_files -> fasta_files }.collect().map { fasta_files -> [ [ id:"new_mq_plus_viruses" ], fasta_files, 'fna.gz' ] }
     UHVDB_CATNOHEADER(
         ch_catnoheader_input,
-        "${params.output_dir}/${params.new_release_id}_outputs/classify/"
+        "${params.output_dir}/outputs/classify/"
     )
 
     ch_classify_tsv_gz = UHVDB_CATHEADER.out.combined

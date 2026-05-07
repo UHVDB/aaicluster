@@ -75,7 +75,7 @@ workflow IPHOP {
         .mix(IPHOP_PREDICT.out.genome_csv_gz.map { _meta, csv_gz -> csv_gz }.collect().map { csv_gz -> [ [ id:'iphop_genome' ], csv_gz, 1, 'csv.gz' ] })
     UHVDB_CATHEADER(
         ch_catheader_input,
-        "${params.output_dir}/${params.new_release_id}/uhvdb/iphop/"
+        "${params.output_dir}/uhvdb/iphop/"
     )
 
     emit:

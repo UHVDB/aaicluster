@@ -20,7 +20,6 @@ def rmEmptyFastAs(ch_fastas) {
 }
 
 // MODULES
-include { UHVDB_CATHEADER       } from '../../../modules/local/uhvdb/catheader'
 include { UHVDB_CATNOHEADER     } from '../../../modules/local/uhvdb/catnoheader'
 include { UHVDB_METADATA        } from '../../../modules/local/uhvdb/metadata'
 
@@ -59,9 +58,11 @@ workflow UPDATE {
     if ( file("${params.uhvdb_dir}/uhvdb_metadata.tsv.gz").exists() ) {
         ch_uhvdb_metadata_tsv_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_metadata.tsv.gz")
         ch_uhvdb_protein_annotations_tsv_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_protein_annotations.tsv.gz")
+        ch_uhvdb_protein_faa_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_proteins.faa.gz")
     } else {
         ch_uhvdb_metadata_tsv_gz = channel.of([])
         ch_uhvdb_protein_annotations_tsv_gz = channel.of([])
+        ch_uhvdb_protein_faa_gz = channel.of([])
     }
 
     UHVDB_METADATA(
@@ -89,6 +90,15 @@ workflow UPDATE {
         uhvdb_empathi_csv_gz,
         ch_uhvdb_metadata_tsv_gz,
         ch_uhvdb_protein_annotations_tsv_gz
+    )
+
+    //
+    // MODULE: Combine protein files
+    //
+    UHVDB_CATNOHEADER(
+        uhvdb_protein_faa_gz.mix(ch_uhvdb_protein_faa_gz)
+            .map { _meta, faa_files -> faa_files }.collect().map { faa_files -> [ [ id:"uhvdb_proteins" ], faa_files, 'faa.gz' ] },
+        "${params.output_dir}/uhvdb/"
     )
 
 }

@@ -6,12 +6,7 @@ tmp/
 dbs/
 .csv
 .nf-test*
-*.tsv
-.singularity-cache/
-.conda-cache/
-.apptainer-cache/
 databases/*
-*/zenodo/*
-assets/test_datasets/fnas/uhgv_hq_plus_10k.fna.gz
-test_databases/
+test_*/
 __pycache__/
+**/zenodo/*

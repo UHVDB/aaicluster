@@ -47,6 +47,7 @@ def rmNonMultiFastAs(ch_fastas, min) {
 
 // MODULES
 include { UHVDB_DOWNLOAD           } from './modules/local/uhvdb/download'
+include { SYLPH_SKETCH             } from './modules/local/sylph/sketch'
 
 // SUBWORKFLOWS
 include { AAICLUSTER                } from './subworkflows/local/aaicluster'
@@ -143,7 +144,7 @@ workflow {
     
     // SUBWORKFLOW: PREPROCESS
     // Download and preprocess reads
-    if ( params.run_assemble || params.run_reference_analyze || params.run_assembly_analyze ) {
+    if ( params.run_assemble || params.run_reference_analyze || params.run_assembly_analyze || params.run_update || params.run_analyze ) {
         PREPROCESS(
             ch_input_fastqs,
             ch_input_sras
@@ -170,7 +171,7 @@ workflow {
     def lst_input_fasta_ids = []
     ch_input_fastas.map { meta, _fasta -> lst_input_fasta_ids.add(meta.id) }
 
-    if ( params.run_assemble || params.run_assembly_analyze ) {
+    if ( params.run_assemble || params.run_assembly_analyze || params.run_update || params.run_analyze ) {
         ASSEMBLE(
             ch_preprocessed_spring.filter { meta, _spring -> !lst_input_fasta_ids.contains(meta.id) }
         )
@@ -180,10 +181,21 @@ workflow {
         ch_assembly_fna_gz = channel.empty()
     }
 
-    //
-    // MODULE: Download UHVDB database
-    //
-    UHVDB_DOWNLOAD()
+    if (
+        file("${params.uhvdb_dir}/uhvdb_metadata.tsv.gz").exists() &&
+        file("${params.uhvdb_dir}/uhvdb_unique_reps.fna.gz").exists()
+    ) {
+        ch_uhvdb_metadata_tsv_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_metadata.tsv.gz")
+        ch_uhvdb_unique_fna_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_unique_reps.fna.gz")
+    } else {
+        //
+        // MODULE: Download UHVDB database
+        //
+        UHVDB_DOWNLOAD()
+        ch_uhvdb_metadata_tsv_gz = UHVDB_DOWNLOAD.out.metadata_tsv_gz
+        ch_uhvdb_unique_fna_gz = UHVDB_DOWNLOAD.out.unique_reps_fna_gz
+    }
+    
 
     //
     // SUBWORKFLOW: Download geNomad and CheckV databases
@@ -193,7 +205,7 @@ workflow {
     //
     // SUBWORKFLOW: Run geNomad, CheckV, viralVerify and UHVDB's virus filter to retain MQ+ viruses
     //
-    if ( params.run_classify || params.run_update || params.run_assembly_analyze ) {
+    if ( params.run_classify || params.run_update || params.run_assembly_analyze || params.run_analyze ) {
         CLASSIFY(
             ch_input_fastas.mix(ch_assembly_fna_gz),
             DATABASES.out.genomad_db,
@@ -437,14 +449,23 @@ workflow {
         )
     }
 
-    //
-    // SUBWORKFLOW: Align reads to species reps and calculate reference-based activity score
-    //
+    
     if ( params.run_reference_analyze || params.run_assembly_analyze || params.run_analyze ) {
+        //
+        // MODULE: Build UHVDB species reps sketch
+        //
+        SYLPH_SKETCH(
+            ch_uhvdb_metadata_tsv_gz,
+            ch_uhvdb_unique_fna_gz
+        )
+
+        //
+        // SUBWORKFLOW: Align reads to species reps and calculate reference-based activity score
+        //
         REFERENCEANALYZE(
             ch_preprocessed_spring,
-            channel.fromPath("${params.uhvdb_dir}/uhvdb_species_reps.c200.syldb"),
-            channel.fromPath("${params.uhvdb_dir}/uhvdb_species_reps.fna.gz")
+            SYLPH_SKETCH.out.syldb,
+            SYLPH_SKETCH.out.fna_gz
         )
     }
 
@@ -456,9 +477,11 @@ workflow {
             ch_preprocessed_spring,
             ch_input_fastas.mix(ch_assembly_fna_gz),
             ch_classify_tsv_gz,
-            ch_hqfilter_tsv_gz,
             ch_mq_viruses_fna_gz,
-            channel.fromPath("${params.uhvdb_dir}/uhvdb_species_reps.fna.gz")
+            SYLPH_SKETCH.out.fna_gz,
+            REFERENCEANALYZE.out.coverm_tsv_gz,
+            REFERENCEANALYZE.out.sylph_tax_tsv_gz,
+            REFERENCEANALYZE.out.activity_tsv_gz
         )
     }
 }

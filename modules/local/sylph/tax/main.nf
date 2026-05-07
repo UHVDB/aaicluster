@@ -3,7 +3,7 @@ process SYLPH_TAX {
     label 'process_single'
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/54/54d4f3caf3be45c64885614f53ea41c2a10742e9e8c58fa8c17e8fe0bc6e59db/data"
     // Singularity: https://wave.seqera.io/view/builds/bd-302745c02f206202_1?_gl=1*1ol10gw*_gcl_au*MjAzNjUwMjg1NC4xNzczMDkwMzMxLjEzMjQ2MzMyOTAuMTc3NTUxMDAzNS4xNzc1NTEwMDM0
-    // storeDir "${params.output_dir}/${params.new_release_id}_outputs/referenceanalyze/sylphtax/${meta.id}"
+    storeDir "${params.output_dir}/uhvdb/sylph-tax/${meta.id}"
 
     input:
     tuple val(meta) , path(tsv_gz)

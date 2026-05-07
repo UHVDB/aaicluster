@@ -56,7 +56,7 @@ workflow CRISPRHOST {
         .mix(SPACEREXTRACTOR_MAPTOTARGET.out.crisprhost_tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_genomovars_crisprhost' ], tsv_gz, 1, 'tsv.gz' ] })
     UHVDB_CATHEADER(
         ch_catheader_input,
-        "${params.output_dir}/${params.new_release_id}_outputs/crisprhost"
+        "${params.output_dir}/outputs/crisprhost"
     )
     ch_crisprhost_tsv_gz = UHVDB_CATHEADER.out.combined.filter { meta, _tsv_gz -> meta.id == 'new_genomovars_crisprhost' }
     ch_crispr_tsv_gz = UHVDB_CATHEADER.out.combined.filter { meta, _tsv_gz -> meta.id == 'new_genomovars_crispr' }

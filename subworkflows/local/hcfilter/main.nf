@@ -80,7 +80,7 @@ workflow HCFILTER {
     ch_catheader_input = GENOMAD_HMMSEARCH.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_hcfilter' ], tsv_gz, 1, 'tsv.gz' ] }
     UHVDB_CATHEADER(
         ch_catheader_input,
-        "${params.output_dir}/${params.new_release_id}_outputs/hcfilter"
+        "${params.output_dir}/outputs/hcfilter"
     )
 
     //
@@ -89,7 +89,7 @@ workflow HCFILTER {
     ch_catnoheader_input = GENOMAD_HMMSEARCH.out.fna_gz.mix( UHVDB_UNCERTAIN.out.certain_fna_gz ).map { _meta, fna_gz -> fna_gz }.collect().map { fna_gz -> [ [ id:'new_hq_hc_viruses' ], fna_gz, 'fna.gz' ] }
     UHVDB_CATNOHEADER(
         ch_catnoheader_input,
-        "${params.output_dir}/${params.new_release_id}_outputs/hcfilter"
+        "${params.output_dir}/outputs/hcfilter"
     )
 
     ch_hcfilter_tsv_gz     = UHVDB_CATHEADER.out.combined

@@ -3,7 +3,6 @@ process MVIRS {
     label 'process_high'
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/5c/5cd049093b56a8b20fc4d3f3020bfcc98654fcfebd6cfb51e39044053767c134/data"
     // Singularity: https://wave.seqera.io/view/builds/bd-26dd51ed2f0d134e_1?_gl=1*i972r1*_gcl_au*MjAzNjUwMjg1NC4xNzczMDkwMzMxLjE4NTk4OTgwNjYuMTc3NDAzOTk3NC4xNzc0MDM5OTc0
-    // publishDir "${params.output_dir}/${params.new_release_id}_outputs/assemblyanalyze/mvirs/${meta.id}", mode: 'copy', overwrite: true
 
     input:
     tuple val(meta) , path(spring), path(assembly_fna_gz)

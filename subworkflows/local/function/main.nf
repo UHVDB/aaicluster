@@ -153,7 +153,7 @@ workflow FUNCTION {
     UHVDB_PROTEINHASH(
         ch_unique_input,
         ch_uhvdb_prothash_tsv_gz.first(),
-        "${params.output_dir}/${params.new_release_id}_outputs/function/",
+        "${params.output_dir}/outputs/function/",
     )
 
     //
@@ -298,7 +298,7 @@ workflow FUNCTION {
     )
     UHVDB_CATHEADER(
         ch_catheader_input,
-        "${params.output_dir}/${params.new_release_id}_outputs/function"
+        "${params.output_dir}/outputs/function"
     )
     
 
@@ -314,7 +314,7 @@ workflow FUNCTION {
     )
     UHVDB_CATNOHEADER(
         ch_catnoheader_input,
-        "${params.output_dir}/${params.new_release_id}_outputs/function"
+        "${params.output_dir}/outputs/function"
     )
 
     ch_protein2hash_tsv_gz = UHVDB_PROTEINHASH.out.tsv_gz

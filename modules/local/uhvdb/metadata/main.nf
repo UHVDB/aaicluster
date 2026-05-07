@@ -1,9 +1,9 @@
 process UHVDB_METADATA {
-    tag "${params.new_release_id} metadata"
+    tag "UHVDB metadata"
     label 'process_super_high'
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/61/617540367041ac8d4ce6b0b0937228c2fd3a0f321f525b95e4c6b60c65640054/data"
     // Singularity: https://wave.seqera.io/view/builds/bd-c83dd04226977ff1_1?_gl=1*1idcsxj*_gcl_au*MTYxODc3ODU3Ni4xNzc3NDA2MTUz
-    storeDir "${params.output_dir}/uhvdb_${params.new_release_id}/"
+    storeDir "${params.output_dir}/uhvdb/"
 
     input:
     tuple val(meta1), path(uhvdb_seqhasher_tsv_gz)

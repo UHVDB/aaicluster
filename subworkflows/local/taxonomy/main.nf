@@ -103,7 +103,7 @@ workflow TAXONOMY {
     ch_catheader_input = PROTEINSIMILARITY_NORMSCORE.out.tsv_gz.map { _meta, tsv_gz -> tsv_gz }.collect().map { tsv_gz -> [ [ id:'new_genomovars_ictv_normscore' ], tsv_gz, 1, 'tsv.gz' ] }
     UHVDB_CATHEADER(
         ch_catheader_input,
-        "${params.output_dir}/${params.new_release_id}_outputs/taxonomy"
+        "${params.output_dir}/outputs/taxonomy"
     )
 
     //

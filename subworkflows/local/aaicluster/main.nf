@@ -172,7 +172,7 @@ workflow AAICLUSTER {
         .map { tsv_gz -> [ [ id:'uhvdb_proteinsimilarity' ], tsv_gz, 'tsv.gz' ] }
     UHVDB_CATNOHEADER(
         ch_catnoheader_input,
-        "${params.output_dir}/${params.new_release_id}_outputs/aaicluster/"
+        "${params.output_dir}/outputs/aaicluster/"
     )
     ch_mcl_input = UHVDB_CATNOHEADER.out.combined.map { _meta, tsv_gz -> [ [ id:'family' ], tsv_gz ] }
 
@@ -233,7 +233,7 @@ workflow AAICLUSTER {
         ch_subfamily_mcl_gz,
         ch_genus_mcl_gz,
         ch_subgenus_mcl_gz,
-        "${params.output_dir}/${params.new_release_id}_outputs/aaicluster/"
+        "${params.output_dir}/outputs/aaicluster/"
     )
 
     ch_normscore_tsv_gz = UHVDB_CATNOHEADER.out.combined

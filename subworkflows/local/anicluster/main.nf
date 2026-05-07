@@ -114,7 +114,7 @@ workflow ANICLUSTER {
 
     UHVDB_CATNOHEADER(
         ch_mcl_input.map { _meta, tsv_gz -> tsv_gz }.collect() .map { tsv_gz -> [ [ id: "uhvdb_" + cluster_level + "_gani" ], tsv_gz, 'tsv.gz' ] },
-        "${params.output_dir}/${params.new_release_id}_outputs/${cluster_level}_cluster/"
+        "${params.output_dir}/outputs/${cluster_level}_cluster/"
     )
 
     MCL(
@@ -133,7 +133,7 @@ workflow ANICLUSTER {
             completeness_tsv_gz,
             MCL.out.mcl_gz,
             ch_uhvdb_metadata_tsv_gz,
-            "${params.output_dir}/${params.new_release_id}_outputs/${cluster_level}_cluster/",
+            "${params.output_dir}/outputs/${cluster_level}_cluster/",
             "${cluster_level}"
         )
         ch_old_reps_fna_gz = UHVDB_ANIREPS.out.old_fna_gz
@@ -146,7 +146,7 @@ workflow ANICLUSTER {
             completeness_tsv_gz,
             MCL.out.mcl_gz,
             ch_uhvdb_metadata_tsv_gz,
-            "${params.output_dir}/${params.new_release_id}_outputs/${cluster_level}_cluster/",
+            "${params.output_dir}/outputs/${cluster_level}_cluster/",
             "${cluster_level}"
         )
         ch_old_reps_fna_gz = channel.of([[id:'hq_hc_' + cluster_level], file('NO_FILE')])

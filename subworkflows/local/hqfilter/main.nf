@@ -145,7 +145,7 @@ workflow HQFILTER {
         CHECKV_COMPLETENESS.out.tsv_gz.map { _meta, tsv_file -> tsv_file }.collect().map { tsv_file -> [ [ id:'new_hqfilter' ], tsv_file, 1, 'tsv.gz' ] }
     UHVDB_CATHEADER(
         ch_catheader_input,
-        "${params.output_dir}/${params.new_release_id}_outputs/hqfilter"
+        "${params.output_dir}/outputs/hqfilter"
     )
 
     //
@@ -154,7 +154,7 @@ workflow HQFILTER {
     ch_catnoheader_input = UHVDB_HQFILTER.out.fna_gz.map { _meta, fna_file -> fna_file }.collect().map { fna_file -> [ [ id:'new_hq_viruses' ], fna_file, 'fna.gz' ] }
     UHVDB_CATNOHEADER(
         ch_catnoheader_input,
-        "${params.output_dir}/${params.new_release_id}_outputs/hqfilter"
+        "${params.output_dir}/outputs/hqfilter"
     )
 
     ch_hqfilter_tsv_gz     = UHVDB_CATHEADER.out.combined

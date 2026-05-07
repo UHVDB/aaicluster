@@ -18,10 +18,26 @@ def rmEmptyFastAs(ch_fastas) {
     return ch_nonempty_fastas
 }
 
+def rmEmptyTsvs(ch_tsvs) {
+    def ch_nonempty_tsvs = ch_tsvs
+        .filter { _meta, tsv ->
+            try {
+                file(tsv).countLines( limit: 2 ) > 1
+            } catch (java.util.zip.ZipException _e) {
+                log.debug "[rmEmptyTsvss]: ${tsv} is not in GZIP format, this is likely because it was cleaned with --remove_intermediate_files"
+                true
+            } catch (_EOFException) {
+                log.debug "[rmEmptyTsvss]: ${tsv} has an EOFException, this is likely an empty gzipped file."
+            }
+        }
+    return ch_nonempty_tsvs
+}
+
 // MODULES
-include { MVIRS             } from '../../../modules/local/mvirs'
-include { PROPAGATE         } from '../../../modules/local/propagate'
-include { VCLUST_NEW2ALL    } from '../../../modules/local/vclust/new2all'
+include { MVIRS                     } from '../../../modules/local/mvirs'
+include { PROPAGATE                 } from '../../../modules/local/propagate'
+include { VCLUST_NEW2ALL            } from '../../../modules/local/vclust/new2all'
+include { UHVDB_ASSEMBLYACTIVITY    } from '../../../modules/local/uhvdb/assemblyactivity'
 
 
 workflow ASSEMBLYANALYZE {
@@ -30,11 +46,15 @@ workflow ASSEMBLYANALYZE {
     preprocessed_spring
     assembly_fna_gz
     classify_tsv_gz
-    hqfilter_tsv_gz
     mq_plus_viruses_fna_gz
     species_reps_fna_gz
+    coverm_tsv_gz
+    sylph_tax_tsv_gz
+    reference_activity_tsv_gz
 
     main:
+
+    ch_uhvdb_metadata_tsv_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_metadata.tsv.gz").first()
 
     //
     // MODULE: Identify OPR/SR phages with mVIRs
@@ -57,7 +77,6 @@ workflow ASSEMBLYANALYZE {
         .map { _id, meta_spring, spring, fna_gz ->
             return [ meta_spring, spring, fna_gz ]
         }
-
     PROPAGATE(
         ch_propagate_input,
         classify_tsv_gz.first()
@@ -72,14 +91,19 @@ workflow ASSEMBLYANALYZE {
         0.6
     )
 
-    // //
-    // // MODULE: Assign activity score to each reference genome
-    // //
-    // ACTIVITYSCORE_ASSEMBLY(
-    //     COVERM_CONTIG.out.tsv_gz.combine(INSTRAIN_PROFILE.out.profile, by:0)
-    // )
-
-    // emit:
-    // coverm_tsv_gz            = COVERM_CONTIG.out.tsv_gz (for assembly-based analysis)
-    // activity_score_tsv       = UHVDB_ACTIVITYSCORE.out.tsv (for assembly-based analysis)
+    //
+    // MODULE: Assign activity score to each reference genome
+    //
+    UHVDB_ASSEMBLYACTIVITY(
+        rmEmptyTsvs(coverm_tsv_gz)
+            .combine(rmEmptyTsvs(sylph_tax_tsv_gz), by:0)
+            .combine(rmEmptyTsvs(reference_activity_tsv_gz), by:0)
+            .combine(MVIRS.out.mvirs_fasta_gz, by:0)
+            .combine(PROPAGATE.out.tsv_gz, by:0),
+        classify_tsv_gz.map { _meta, tsv_gz -> tsv_gz }.first(),
+        VCLUST_NEW2ALL.out.ani_tsv_gz.map { _meta, tsv_gz -> tsv_gz }.first(),
+        ch_uhvdb_metadata_tsv_gz,
+        "${projectDir}/assets/models/phage_activity_model_assembly.joblib",
+        "${projectDir}/assets/models/phage_model_metadata_assembly.joblib"
+    )
 }

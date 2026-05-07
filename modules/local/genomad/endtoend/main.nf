@@ -3,9 +3,6 @@ process GENOMAD_ENDTOEND {
     label 'process_high'
     container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/0c/0c39703d881069a69d14e68d12258fd1a93f2a9bd17870f6f6ab39a6b63e094f/data"
     // Singularity: https://wave.seqera.io/view/builds/bd-30e54ab816eb9c63_1?_gl=1*9mafpw*_gcl_au*MTI1MzgxOTA5MC4xNzY4MjM1MzM1
-    // publishDir "${params.output_dir}/${params.new_release_id}_outputs/classify/genomad/${meta.id}", mode: 'copy', overwrite: true
-
-
 
     input:
     tuple val(meta) , path(fasta)

@@ -1,13 +1,14 @@
 process UHVDB_REFERENCEACTIVITY {
     tag "${meta.id}"
     label 'process_single'
-    container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/95/951a421e393d27a43650e0d55d6a1ae37ad4ce9f2124b14e29fce46853b6ac5c/data"
-    // Singularity: https://wave.seqera.io/view/builds/bd-a7bc37d3e43f08de_1?_gl=1*1rk09ym*_gcl_au*MTI1MzgxOTA5MC4xNzY4MjM1MzM1
+    container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/04/040ad58d7a1cf2edfcaeedec400586068287ec5a76ffd3b80e452582e45e611d/data"
+    // Singularity: https://wave.seqera.io/view/builds/bd-8abb63da8ae01e4b_1?_gl=1*4ihtxa*_gcl_au*MTYxODc3ODU3Ni4xNzc3NDA2MTUz
     
     input:
-    tuple val(meta), path(tsv_gz)
+    tuple val(meta), path(sylph_tax_tsv_gz), path(coverm_tsv_gz)
     path(uhvdb_metadata_tsv_gz)
-    val(publish_dir)
+    path(model_path)
+    path(metadata_path)
 
     output:
     tuple val(meta), path("${meta.id}_reference_activity.tsv.gz")   , emit: tsv_gz
@@ -19,9 +20,13 @@ process UHVDB_REFERENCEACTIVITY {
     ### Calculate reference activity tier
     uhvdb_reference_activity.py \\
         --uhvdb_metadata ${uhvdb_metadata_tsv_gz} \\
-        --sylph_profile ${tsv_gz} \\
-        --coverm_contig ${coverm_contig_tsv_gz} \\
-        --output_reference_activity ${meta.id}_reference_activity.tsv
+        --coverm ${coverm_tsv_gz} \\
+        --sylph_tax ${sylph_tax_tsv_gz} \\
+        --model_path ${model_path} \\
+        --metadata_path ${metadata_path} \\
+        --output ${meta.id}_reference_activity.tsv \\
+        --sample_id ${meta.id} \\
+        --group ${meta.group}
 
     ### Compress
     gzip ${meta.id}_reference_activity.tsv

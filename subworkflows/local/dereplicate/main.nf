@@ -73,7 +73,7 @@ workflow DEREPLICATE {
     UHVDB_UNIQUEHASH(
         ch_unique_input,
         ch_uhvdb_metadata_tsv_gz,
-        "${params.output_dir}/${params.new_release_id}_outputs/dereplicate/"
+        "${params.output_dir}/outputs/dereplicate/"
     )
 
     //
@@ -82,7 +82,7 @@ workflow DEREPLICATE {
     UHVDB_RENAME(
         UHVDB_UNIQUEHASH.out.fna_gz,
         ch_uhvdb_unique_fna_gz,
-        "${params.output_dir}/${params.new_release_id}_outputs/dereplicate"
+        "${params.output_dir}/outputs/dereplicate"
     )
 
     //
@@ -91,19 +91,19 @@ workflow DEREPLICATE {
     UHVDB_CLASSIFYRENAME(
         classify_tsv_gz.map { _meta, tsv_gz -> [ [ id: 'new_uhvdb_classify' ], tsv_gz ] },
         UHVDB_RENAME.out.tsv_gz.map { _meta, tsv_gz -> return tsv_gz },
-        "${params.output_dir}/${params.new_release_id}_outputs/dereplicate"
+        "${params.output_dir}/outputs/dereplicate"
     )
 
     UHVDB_HQFILTERRENAME(
         hqfilter_tsv_gz.map { _meta, tsv_gz -> [ [ id: 'new_uhvdb_hqfilter' ], tsv_gz ] },
         UHVDB_RENAME.out.tsv_gz.map { _meta, tsv_gz -> return tsv_gz },
-        "${params.output_dir}/${params.new_release_id}_outputs/dereplicate"
+        "${params.output_dir}/outputs/dereplicate"
     )
 
     UHVDB_HCFILTERRENAME(
         hcfilter_tsv_gz.map { _meta, tsv_gz -> [ [ id: 'new_uhvdb_hcfilter' ], tsv_gz ] },
         UHVDB_RENAME.out.tsv_gz.map { _meta, tsv_gz -> return tsv_gz },
-        "${params.output_dir}/${params.new_release_id}_outputs/dereplicate"
+        "${params.output_dir}/outputs/dereplicate"
     )
 
     //
