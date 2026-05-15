@@ -131,6 +131,9 @@ mkdir -p <target_dir>
 
 # navigate to a new directory
 cd <target_dir>
+
+# run the pipeline 
+# `singularity` can be replaced with an institutional profile (i.e. `uw_hyak`)
 nextflow run UHVDB/toolkit -profile singularity,test_analyze -latest
 ```
 
