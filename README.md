@@ -113,19 +113,25 @@ Below is a schematic overview of the UHVDB toolkit, followed by a brief explanat
 "${SHELL}" <(curl -L micro.mamba.pm/install.sh)
 ```
 
-3. Create a Nextflow environment
+2. Create a Nextflow environment
 ```bash
 micromamba create -n nextflow -c conda-forge -c bioconda nextflow=25.10.4 -y
 ```
 
-4. Run the `test_update` profile to test updating UHVDB with the UHVDB/toolkit.
+3. Run the `test_analyze` profile to test updating UHVDB with the UHVDB/toolkit.
+*Navigate to a directory with at least 10GB of disk available*
 ```bash
+# activate nextflow environment
+micromamba activate nextflow
+
+# navigate to a new directory
+cd <target-dir>
 nextflow run UHVDB/toolkit -profile singularity,test_analyze
 ```
 
-5. Run the `test_analyze` profile to test analyzing metagenomes with the UHVDB/toolkit.
+4. Run the `test_update` profile to test analyzing metagenomes with the UHVDB/toolkit.
 ```bash
-nextflow run UHVDB/toolkit -profile singularity,test_analyze
+nextflow run UHVDB/toolkit -profile singularity,test_update
 ```
 
 
