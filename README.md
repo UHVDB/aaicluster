@@ -131,12 +131,12 @@ mkdir -p <target_dir>
 
 # navigate to a new directory
 cd <target_dir>
-nextflow run UHVDB/toolkit -profile singularity,test_analyze
+nextflow run UHVDB/toolkit -profile singularity,test_analyze -latest
 ```
 
 4. Run the `test_update` profile to test analyzing metagenomes with the UHVDB/toolkit.
 ```bash
-nextflow run UHVDB/toolkit -profile singularity,test_update
+nextflow run UHVDB/toolkit -profile singularity,test_update -latest
 ```
 
 
