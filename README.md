@@ -137,7 +137,7 @@ cd <target_dir>
 nextflow run UHVDB/toolkit -profile singularity,test_analyze -latest
 ```
 
-4. Run the `test_update` profile to test analyzing metagenomes with the UHVDB/toolkit.
+4. Run the `test_update` profile to test adding viruses to UHVDB.
 ```bash
 nextflow run UHVDB/toolkit -profile singularity,test_update -latest
 ```
