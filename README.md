@@ -125,7 +125,7 @@ micromamba create -n nextflow -c conda-forge -c bioconda nextflow=25.10.4 -y
 # activate nextflow environment
 micromamba activate nextflow
 
-# create a new directory
+# create a new directory where disk is available (<target_dir> = a new directory; i.e. `/gscratch/pedslabs_hoffman/carsonjm/TEST/`)
 mkdir -p <target_dir>
 
 # navigate to a new directory
