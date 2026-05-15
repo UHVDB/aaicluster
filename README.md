@@ -119,13 +119,17 @@ micromamba create -n nextflow -c conda-forge -c bioconda nextflow=25.10.4 -y
 ```
 
 3. Run the `test_analyze` profile to test updating UHVDB with the UHVDB/toolkit.
+
 *Navigate to a directory with at least 10GB of disk available*
 ```bash
 # activate nextflow environment
 micromamba activate nextflow
 
+# create a new directory
+mkdir -p <target_dir>
+
 # navigate to a new directory
-cd <target-dir>
+cd <target_dir>
 nextflow run UHVDB/toolkit -profile singularity,test_analyze
 ```
 
