@@ -11,3 +11,5 @@ databases/*
 __pycache__/
 **/zenodo/*
 *.pyc
+.cursor/
+.bin/
