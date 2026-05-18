@@ -16,8 +16,6 @@ process DEACON_INDEXFETCH {
 
     script:
     """
-    deacon index \\
-        fetch \\
-        panhuman-1
+    deacon index fetch panhuman-1
     """
 }

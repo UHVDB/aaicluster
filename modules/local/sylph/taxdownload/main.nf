@@ -1,9 +1,13 @@
 process SYLPH_TAXDOWNLOAD {
     tag "sylph-tax v1.8.0"
     label 'process_single'
-    container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/fe/fed7d6d9a3cc2dcfe6eaef0e4c1565956798830151e440412dee68dbb94d538e/data"
-    // Singularity: https://wave.seqera.io/view/builds/bd-d8097a63f030e483_1?_gl=1*1s4la28*_gcl_au*MTYxODc3ODU3Ni4xNzc3NDA2MTUz
     storeDir "${params.db_dir}/sylphtax"
+
+    conda (workflow.containerEngine in ['singularity', 'apptainer', 'docker'] ? null : "${moduleDir}/environment.yml")
+    container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
+        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/d2/d29bc4c5102792d7844a899894b64f8d1b6121534e5598598a42afe8f4af8755/data' :
+        'community.wave.seqera.io/library/sylph-tax_polars_gzip:56cf177a4e55d901' }"
+    // Singularity: https://wave.seqera.io/view/builds/bd-dff34d92b571a9f0_1
 
     input:
     path(uhvdb_metadata_tsv_gz)
