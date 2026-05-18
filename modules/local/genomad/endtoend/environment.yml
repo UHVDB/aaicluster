@@ -1,0 +1,8 @@
+channels:
+- conda-forge
+- bioconda
+dependencies:
+- bioconda::genomad=1.9.0
+- bioconda::seqkit=2.13.0
+- conda-forge::csvtk=0.36.0
+- conda-forge::gzip

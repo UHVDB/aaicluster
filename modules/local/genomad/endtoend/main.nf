@@ -1,8 +1,12 @@
 process GENOMAD_ENDTOEND {
     tag "${meta.id}"
     label 'process_high'
-    container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/0c/0c39703d881069a69d14e68d12258fd1a93f2a9bd17870f6f6ab39a6b63e094f/data"
-    // Singularity: https://wave.seqera.io/view/builds/bd-30e54ab816eb9c63_1?_gl=1*9mafpw*_gcl_au*MTI1MzgxOTA5MC4xNzY4MjM1MzM1
+
+    conda (workflow.containerEngine in ['singularity', 'apptainer', 'docker'] ? null : "${moduleDir}/environment.yml")
+    container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
+        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/a7/a7223ef54d1f2e2512c0b12ee82fb60041ae81d2305a87a3f50f862f50cdcef6/data' :
+        'community.wave.seqera.io/library/genomad_seqkit_csvtk_gzip:b2d76afcb2246803' }"
+    // Singularity: https://wave.seqera.io/view/builds/bd-29ce75bcc53b2b9f_1
 
     input:
     tuple val(meta) , path(fasta)
