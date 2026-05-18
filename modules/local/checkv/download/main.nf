@@ -10,9 +10,17 @@ process CHECKV_DOWNLOAD {
     path "checkv_db/*"  , emit: checkv_db
 
     script:
+    if ( task.attempt == 1 ) {
     """
     ### Download database
-    checkv download_database \\
-        ./checkv_db/
+    wget https://s3.kopah.uw.edu/uhvdb-checkv/v5/checkv_db.tar.gz -O checkv_db.tar.gz
+
+    ### Extract database
+    mkdir -p checkv_db
+    tar -xvf checkv_db.tar.gz -C checkv_db --strip-components=12
+
+    ### Cleanup
+    rm checkv_db.tar.gz
     """
+    }
 }

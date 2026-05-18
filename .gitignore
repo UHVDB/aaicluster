@@ -7,7 +7,7 @@ dbs/
 .csv
 .nf-test*
 databases/*
-test_*/
+/test_*/
 __pycache__/
 **/zenodo/*
 *.pyc

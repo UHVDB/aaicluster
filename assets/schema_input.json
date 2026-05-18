@@ -58,6 +58,6 @@
                 "errorMessage": "Fasta (FNA) files cannot contain spaces and must have extension 'fasta', 'fa', or 'fna' all optionally gzipped."
             }
         },
-        "required": ["sample", "group"]
+        "required": ["sample"]
     }
 }

@@ -213,9 +213,11 @@ workflow {
         )
         ch_mq_viruses_fna_gz    = CLASSIFY.out.mq_viruses_fna_gz
         ch_classify_tsv_gz      = CLASSIFY.out.classify_tsv_gz
+        ch_sample_classify_tsv_gz = CLASSIFY.out.sample_classify_tsv_gz
     } else {
         ch_mq_viruses_fna_gz    = ch_input_fastas.mix(ch_assembly_fna_gz)
         ch_classify_tsv_gz      = channel.empty()
+        ch_sample_classify_tsv_gz = channel.empty()
     }
 
     //
@@ -476,7 +478,7 @@ workflow {
         ASSEMBLYANALYZE(
             ch_preprocessed_spring,
             ch_input_fastas.mix(ch_assembly_fna_gz),
-            ch_classify_tsv_gz,
+            ch_sample_classify_tsv_gz,
             ch_mq_viruses_fna_gz,
             SYLPH_SKETCH.out.fna_gz,
             REFERENCEANALYZE.out.coverm_tsv_gz,

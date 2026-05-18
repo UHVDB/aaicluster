@@ -45,7 +45,7 @@ workflow ASSEMBLYANALYZE {
     take:
     preprocessed_spring
     assembly_fna_gz
-    classify_tsv_gz
+    sample_classify_tsv_gz
     mq_plus_viruses_fna_gz
     species_reps_fna_gz
     coverm_tsv_gz
@@ -61,12 +61,12 @@ workflow ASSEMBLYANALYZE {
     //
     ch_mvirs_input = preprocessed_spring.map { meta, spring -> [ meta.id, meta, spring ] }
         .combine(rmEmptyFastAs(assembly_fna_gz).map { meta, fna_gz -> [ meta.id, fna_gz ] }, by:0)
-        .map { _id, meta_spring, spring, fna_gz ->
-            return [ meta_spring, spring, fna_gz ]
+        .combine(sample_classify_tsv_gz.map { meta, tsv_gz -> [ meta.id, tsv_gz ] }, by:0)
+        .map { _id, meta_spring, spring, fna_gz, tsv_gz ->
+            return [ meta_spring, spring, fna_gz, tsv_gz ]
         }
     MVIRS(
-        ch_mvirs_input,
-        classify_tsv_gz.first()
+        ch_mvirs_input
     )
 
     //
@@ -74,12 +74,12 @@ workflow ASSEMBLYANALYZE {
     //
     ch_propagate_input = preprocessed_spring.map { meta, spring -> [ meta.id, meta, spring ] }
         .combine(rmEmptyFastAs(MVIRS.out.virus_fna_gz).map { meta, fasta -> [ meta.id, fasta ] }, by:0)
-        .map { _id, meta_spring, spring, fna_gz ->
-            return [ meta_spring, spring, fna_gz ]
+        .combine(sample_classify_tsv_gz.map { meta, tsv_gz -> [ meta.id, tsv_gz ] }, by:0)
+        .map { _id, meta_spring, spring, fna_gz, tsv_gz ->
+            return [ meta_spring, spring, fna_gz, tsv_gz ]
         }
     PROPAGATE(
-        ch_propagate_input,
-        classify_tsv_gz.first()
+        ch_propagate_input
     )
 
     //
@@ -88,19 +88,24 @@ workflow ASSEMBLYANALYZE {
     VCLUST_NEW2ALL(
         rmEmptyFastAs(mq_plus_viruses_fna_gz).combine(species_reps_fna_gz),
         0.7,
-        0.6
+        0.2
     )
 
     //
     // MODULE: Assign activity score to each reference genome
     //
+    ch_sample_classify_tsv_gz = preprocessed_spring.map { meta, spring -> [ meta.id, meta, spring ] }
+        .combine(sample_classify_tsv_gz.map { meta, tsv_gz -> [ meta.id, tsv_gz ] }, by:0)
+        .map { _id, meta_spring, _spring, tsv_gz ->
+            return [ meta_spring, tsv_gz ]
+        }
     UHVDB_ASSEMBLYACTIVITY(
         rmEmptyTsvs(coverm_tsv_gz)
             .combine(rmEmptyTsvs(sylph_tax_tsv_gz), by:0)
             .combine(rmEmptyTsvs(reference_activity_tsv_gz), by:0)
             .combine(MVIRS.out.mvirs_fasta_gz, by:0)
-            .combine(PROPAGATE.out.tsv_gz, by:0),
-        classify_tsv_gz.map { _meta, tsv_gz -> tsv_gz }.first(),
+            .combine(PROPAGATE.out.tsv_gz, by:0)
+            .combine(ch_sample_classify_tsv_gz, by:0),
         VCLUST_NEW2ALL.out.ani_tsv_gz.map { _meta, tsv_gz -> tsv_gz }.first(),
         ch_uhvdb_metadata_tsv_gz,
         "${projectDir}/assets/models/phage_activity_model_assembly.joblib",

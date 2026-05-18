@@ -134,6 +134,80 @@ def calculate_phage_to_host(sylph_tax, sample_id):
     return phage_host_ratio_df
 
 
+def join_mvirs_then_filter_overlap(df, mvirs_df):
+    """Left-join mVIRs on contig like before, then keep num_oprs / num_clipped only when the
+    provirus interval in ``query`` (``|provirus_<start>_<end>``) overlaps mVIRs ``start``–``end``.
+    Collapses duplicate rows from the join so the frame has the same length as ``df``."""
+    df = df.with_row_index('_mvirs_row_id')
+    if mvirs_df.height == 0:
+        return (
+            df.with_columns([
+                pl.lit(None).cast(pl.Int64).alias('num_oprs'),
+                pl.lit(None).cast(pl.Int64).alias('num_clipped'),
+            ])
+            .drop('_mvirs_row_id')
+        )
+
+    if 'start' in mvirs_df.columns and 'end' in mvirs_df.columns:
+        mvirs_side = mvirs_df.select([
+            'contig_id_no_prophage',
+            pl.col('start').cast(pl.Int64).alias('mvirs_start'),
+            pl.col('end').cast(pl.Int64).alias('mvirs_end'),
+            'num_oprs',
+            'num_clipped',
+        ])
+    else:
+        mvirs_side = mvirs_df.select(['contig_id_no_prophage', 'num_oprs', 'num_clipped'])
+
+    joined = df.join(mvirs_side, on='contig_id_no_prophage', how='left')
+
+    if 'mvirs_start' in joined.columns:
+        joined = joined.with_columns([
+            pl.col('reference').str.extract(r'\|provirus_(\d+)_(\d+)', 1).cast(pl.Int64).alias('phage_start'),
+            pl.col('reference').str.extract(r'\|provirus_(\d+)_(\d+)', 2).cast(pl.Int64).alias('phage_end'),
+        ])
+        overlap = (
+            pl.col('phage_start').is_not_null()
+            & pl.col('phage_end').is_not_null()
+            & pl.col('mvirs_start').is_not_null()
+            & pl.col('mvirs_end').is_not_null()
+            & (pl.col('phage_start') <= pl.col('mvirs_end'))
+            & (pl.col('phage_end') >= pl.col('mvirs_start'))
+        )
+        joined = joined.with_columns([
+            pl.when(overlap).then(pl.col('num_oprs')).otherwise(None).alias('num_oprs_use'),
+            pl.when(overlap).then(pl.col('num_clipped')).otherwise(None).alias('num_clipped_use'),
+        ])
+    else:
+        joined = joined.with_columns([
+            pl.col('num_oprs').alias('num_oprs_use'),
+            pl.col('num_clipped').alias('num_clipped_use'),
+        ])
+
+    exclude = {
+        '_mvirs_row_id',
+        'mvirs_start',
+        'mvirs_end',
+        'phage_start',
+        'phage_end',
+        'num_oprs',
+        'num_clipped',
+        'num_oprs_use',
+        'num_clipped_use',
+    }
+    agg_exprs = [
+        pl.col(c).first()
+        for c in joined.columns
+        if c not in exclude
+    ]
+    agg_exprs.extend([
+        pl.col('num_oprs_use').max().alias('num_oprs'),
+        pl.col('num_clipped_use').max().alias('num_clipped'),
+    ])
+
+    return joined.group_by('_mvirs_row_id', maintain_order=True).agg(agg_exprs).drop('_mvirs_row_id')
+
+
 def create_activity_input(coverm_df, genome_to_species_df, uhvdb_metadata_df, phage_host_ratio_df, sylph_tax_df, new2all_df, classify_df, propagate_df, mvirs_df):
     # aggregate to species level
     cf_metag_data_species = (
@@ -149,14 +223,14 @@ def create_activity_input(coverm_df, genome_to_species_df, uhvdb_metadata_df, ph
             # filter metadata to sequences that are in the coverm contigs
             .filter(pl.col('contig_id') == pl.col('genomovar_rep'))
             # join with assembly-specific metrics
-            .join(new2all_df[['query', 'gani', 'reference']], left_on='contig_id', right_on=['reference'], how='left')
-            .join(classify_df, left_on='query', right_on='seq_name', how='left')
-            .join(propagate_df, left_on=['query'], right_on=['prophage'], how='left')
+            .join(new2all_df[['query', 'gani', 'reference']], left_on='contig_id', right_on=['query'], how='left')
+            .join(classify_df, left_on='reference', right_on='seq_name', how='left')
+            .join(propagate_df, left_on=['reference'], right_on=['prophage'], how='left')
             .with_columns([
-                pl.col('query').str.split('|provirus').list[0].alias('contig_id_no_prophage')
+                pl.col('reference').str.split('|provirus').list[0].alias('contig_id_no_prophage')
             ])
-            .join(mvirs_df[['contig_id_no_prophage', 'num_oprs', 'num_clipped']], on=['contig_id_no_prophage'], how='left')
-            .filter(pl.col('query').is_not_null())
+            .pipe(join_mvirs_then_filter_overlap, mvirs_df)
+            .filter(pl.col('reference').is_not_null())
             # group by species cluster id, sample id, and group
             .group_by(['species_cluster_id', 'sample_id', 'group'])
             .agg([
@@ -315,6 +389,8 @@ def main(args=None):
             pl.read_csv(args.mvirs, separator=' ', has_header=False, new_columns=['mvirs_id'])
                 .with_columns([
                     pl.col('mvirs_id').str.replace('>', '').str.split(':').list[0].alias('contig_id_no_prophage'),
+                    pl.col('mvirs_id').str.replace('>', '').str.split(':').list[1].str.split('-').list[0].alias('start'),
+                    pl.col('mvirs_id').str.replace('>', '').str.split(':').list[1].str.split('-').list[1].str.replace(r'\s.*', '').alias('end'),
                     pl.col('mvirs_id').str.split('OPRs=').list[1].str.split('-').list[0].cast(pl.Int64).alias('num_oprs'),
                     pl.col('mvirs_id').str.split('HSs=').list[1].str.split('-').list[0].cast(pl.Int64).alias('num_clipped'),
                 ])
@@ -323,10 +399,13 @@ def main(args=None):
         mvirs_df = pl.DataFrame(
             schema={
                 "contig_id_no_prophage": pl.Utf8,
+                "start": pl.Int64,
+                "end": pl.Int64,
                 "num_oprs": pl.Int64,
                 "num_clipped": pl.Int64,
             }
         )
+
     classify_df = (
         pl.read_csv(args.classify, separator='\t', null_values=['NA'], columns=['seq_name', 'topology', 'completeness', 'completeness_method', 'n_hallmarks', 'viral_genes', 'host_genes', 'contig_length', 'proviral_length'])
             .with_columns([
@@ -344,10 +423,11 @@ def main(args=None):
     )
     new2all_df = (
         pl.read_csv(args.new2all, separator='\t', null_values=['NA'], columns=['query', 'reference', 'gani'])
+            .filter(pl.col('query').is_in(set(coverm_df.filter(pl.col('breadth_ratio') >= 0.6)['contig_id'])))
+            .filter(pl.col('reference').is_in(set(classify_df['seq_name'])))
+            # keep only the best query for each reference
             .sort('gani', descending=True)
-            .unique('query', maintain_order=True)
-            .unique(['reference'], maintain_order=True)
-            .filter(pl.col('gani') >= 0.0)
+            .unique('reference', maintain_order=True)
     )
     reference_activity_df = (
         pl.read_csv(args.reference_activity, separator='\t', null_values=['NA'], columns=['species_cluster_id', 'activity_probability', 'confidence_tier'])
@@ -374,13 +454,13 @@ def main(args=None):
             .join(uhvdb_metadata_df, on='species_cluster_id', how='left')
             .filter(pl.col('seq_name') == pl.col('seqhash_rep'))
             .filter(pl.col('contig_id') == pl.col('genomovar_rep'))
-            .join(new2all_df[['query', 'gani', 'reference']], left_on=['contig_id'], right_on=['reference'], how='left')
-            .join(classify_df, left_on='query', right_on='seq_name', how='left')
-            .join(propagate_df, left_on=['query'], right_on=['prophage'], how='left')
+            .join(new2all_df[['query', 'gani', 'reference']], left_on=['contig_id'], right_on=['query'], how='left')
+            .join(classify_df, left_on='reference', right_on='seq_name', how='left')
+            .join(propagate_df, left_on=['reference'], right_on=['prophage'], how='left')
             .with_columns([
-                pl.col('query').str.split('|provirus').list[0].alias('contig_id_no_prophage')
+                pl.col('reference').str.split('|provirus').list[0].alias('contig_id_no_prophage')
             ])
-            .join(mvirs_df[['contig_id_no_prophage', 'num_oprs', 'num_clipped']], on=['contig_id_no_prophage'], how='left')
+            .pipe(join_mvirs_then_filter_overlap, mvirs_df)
             .with_columns([
                 pl.col('ictv_class').fill_null('Unclassified'),
                 pl.col('ictv_family').fill_null('Unclassified'),

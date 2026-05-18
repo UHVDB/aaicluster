@@ -5,8 +5,7 @@ process MVIRS {
     // Singularity: https://wave.seqera.io/view/builds/bd-26dd51ed2f0d134e_1?_gl=1*i972r1*_gcl_au*MjAzNjUwMjg1NC4xNzczMDkwMzMxLjE4NTk4OTgwNjYuMTc3NDAzOTk3NC4xNzc0MDM5OTc0
 
     input:
-    tuple val(meta) , path(spring), path(assembly_fna_gz)
-    tuple val(meta2), path(classify_tsv_gz)
+    tuple val(meta) , path(spring), path(assembly_fna_gz), path(classify_tsv_gz)
 
     output:
     tuple val(meta), path("${meta.id}.mvirs.fasta.gz")      , emit: mvirs_fasta_gz
@@ -61,14 +60,25 @@ process MVIRS {
         mvirs index \\
             -f ${meta.id}.virus_genomes.fna.gz
 
-        mvirs oprs \\
-            -db ${meta.id}.virus_genomes.fna.gz \\
-            ${mvirs_reads} \\
-            -t ${task.cpus} \\
-            -o ${meta.id}.mvirs \\
-            -m \\
-            ${ignore}
-
+        # if read names end with /1 + /2 OR .1 + .2, run modified mvirs oprs script
+        first_id=\$(zcat ${meta.id}_R1.fastq.gz | head -n 1 | awk '{print \$1}')
+        if [[ "\$first_id" =~ [/.][12]\$ ]]; then
+            mvirs_fix.py oprs \\
+                -db ${meta.id}.virus_genomes.fna.gz \\
+                ${mvirs_reads} \\
+                -t ${task.cpus} \\
+                -o ${meta.id}.mvirs \\
+                -m \\
+                ${ignore}
+        else
+            mvirs oprs \\
+                -db ${meta.id}.virus_genomes.fna.gz \\
+                ${mvirs_reads} \\
+                -t ${task.cpus} \\
+                -o ${meta.id}.mvirs \\
+                -m \\
+                ${ignore}
+        fi
         touch ${meta.id}.mvirs.fasta
     fi
 

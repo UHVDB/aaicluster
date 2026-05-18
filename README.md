@@ -113,9 +113,10 @@ Below is a schematic overview of the UHVDB toolkit, followed by a brief explanat
 "${SHELL}" <(curl -L micro.mamba.pm/install.sh)
 ```
 
-3. Create a Nextflow environment
+3. Create and activate a Nextflow environment
 ```bash
 micromamba create -n nextflow -c conda-forge -c bioconda nextflow=25.10.4 -y
+micromamba activate nextflow
 ```
 
 4. Run the `test_update` profile to test updating UHVDB with the UHVDB/toolkit.
@@ -147,7 +148,7 @@ This section will lay out how to use the UHVDB/toolkit to 1) update UHVDB 2) ana
 > uhgv,UHGV,Database,Gut,uhgv,uhgv,,,,https://portal.nersc.gov/UHGV/genome_catalogs/uhgv_hq_plus.fna.gz
 > ```
 >
-> However, for mining thousands of metagenomes, things can get much more complicated. These [example scripts](/assets/mining-setup-scripts.ipynb) can be used as inspiration, and the samplesheet will likely look something like this:
+> However, for mining thousands of metagenomes, things can get much more complicated. These [example scripts](/assets/scripts/mining-setup-scripts.ipynb) can be used as inspiration, and the samplesheet will likely look something like this:
 > 
 > ```csv
 > sample,source_db,db_type,body_site,project,group,biosample,acc,fastq_1,fastq_2,fna

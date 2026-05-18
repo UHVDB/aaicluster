@@ -6,15 +6,14 @@ process UHVDB_ASSEMBLYACTIVITY {
     storeDir "${params.output_dir}/uhvdb/assembly-activity/${meta.id}"
     
     input:
-    tuple val(meta), path(coverm_tsv_gz), path(sylph_tax_tsv_gz), path(reference_activity_tsv_gz), path(mvirs_fna_gz), path(propagate_tsv_gz)
-    path(classify_tsv_gz)
+    tuple val(meta), path(coverm_tsv_gz), path(sylph_tax_tsv_gz), path(reference_activity_tsv_gz), path(mvirs_fna_gz), path(propagate_tsv_gz), path(classify_tsv_gz)
     path(new2all_tsv_gz)
     path(uhvdb_metadata_tsv_gz)
     path(model_path)
     path(metadata_path)
 
     output:
-    tuple val(meta), path("${meta.id}_assembly_activity.tsv.gz")   , emit: tsv_gz
+    tuple val(meta), path("${meta.id}_assembly_activity.tsv.gz")    , emit: tsv_gz
     path ".command.log"                                             , emit: log
     path ".command.sh"                                              , emit: script
 

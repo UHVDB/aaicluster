@@ -298,5 +298,6 @@ workflow CLASSIFY {
     emit:
     classify_tsv_gz     = ch_classify_tsv_gz
     mq_viruses_fna_gz   = ch_mq_viruses_fna_gz
+    sample_classify_tsv_gz = UHVDB_VIRUSFILTER.out.tsv_gz
 }
 

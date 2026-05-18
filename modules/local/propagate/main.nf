@@ -5,8 +5,7 @@ process PROPAGATE {
     // Singularity: https://wave.seqera.io/view/builds/bd-e0b94770d87c3994_1?_gl=1*1q25evy*_gcl_au*MjAzNjUwMjg1NC4xNzczMDkwMzMxLjI4MzYwNDAyMC4xNzc0NDYzOTA1LjE3NzQ0NjM5MDU.
 
     input:
-    tuple val(meta) , path(spring), path(assembly_fna_gz)
-    tuple val(meta2), path(classify_tsv_gz)
+    tuple val(meta) , path(spring), path(assembly_fna_gz), path(classify_tsv_gz)
 
     output:
     tuple val(meta), path("${meta.id}.propagate.tsv.gz")    , emit: tsv_gz
