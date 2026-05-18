@@ -59,6 +59,7 @@ workflow UPDATE {
         ch_uhvdb_metadata_tsv_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_metadata.tsv.gz")
         ch_uhvdb_protein_annotations_tsv_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_protein_annotations.tsv.gz")
         ch_uhvdb_protein_faa_gz = channel.fromPath("${params.uhvdb_dir}/uhvdb_proteins.faa.gz")
+            .map { faa_gz -> [ [ id: 'uhvdb_proteins_existing' ], faa_gz ] }
     } else {
         ch_uhvdb_metadata_tsv_gz = channel.of([])
         ch_uhvdb_protein_annotations_tsv_gz = channel.of([])
