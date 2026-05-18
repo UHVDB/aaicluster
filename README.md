@@ -119,14 +119,28 @@ micromamba create -n nextflow -c conda-forge -c bioconda nextflow=25.10.4 -y
 micromamba activate nextflow
 ```
 
-4. Run the `test_update` profile to test updating UHVDB with the UHVDB/toolkit.
+3. Run the `test_analyze` profile to test updating UHVDB with the UHVDB/toolkit.
+
+*Navigate to a directory with at least 10GB of disk available*
 ```bash
-nextflow run UHVDB/toolkit -profile singularity,test_analyze
+# activate nextflow environment
+micromamba activate nextflow
+
+# create a new directory where disk is available
+# (<target_dir> = a new directory; i.e. `/gscratch/pedslabs_hoffman/carsonjm/TEST/`)
+mkdir -p <target_dir>
+
+# navigate to a new directory
+cd <target_dir>
+
+# run the pipeline 
+# `singularity` can be replaced with an institutional profile (i.e. `uw_hyak`)
+nextflow run UHVDB/toolkit -profile singularity,test_analyze -latest
 ```
 
-5. Run the `test_analyze` profile to test analyzing metagenomes with the UHVDB/toolkit.
+4. Run the `test_update` profile to test adding viruses to UHVDB.
 ```bash
-nextflow run UHVDB/toolkit -profile singularity,test_analyze
+nextflow run UHVDB/toolkit -profile singularity,test_update -latest
 ```
 
 
