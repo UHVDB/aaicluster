@@ -1,10 +1,10 @@
 process CHECKV_DOWNLOAD {
     label 'process_single'
-    storeDir "${params.db_dir}/checkv/1.0.3"
-    tag "CheckV v1.0.3; db v1.5"
+    storeDir "${params.db_dir}/checkv/uhvdb"
+    tag "CheckV v1.0.3; db UHVDB v5.1.0"
 
     output:
-    path "checkv_db/*"  , emit: checkv_db
+    path "checkv_db/"  , emit: checkv_db
 
     script:
     """
