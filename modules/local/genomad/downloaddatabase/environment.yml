@@ -2,4 +2,4 @@ channels:
 - conda-forge
 - bioconda
 dependencies:
-- bioconda::genomad=1.9.4
+- bioconda::genomad=1.9.0
