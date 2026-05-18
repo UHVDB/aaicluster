@@ -1,8 +1,11 @@
 process COVERM_CONTIG {
     tag "${meta.id}"
     label 'process_high'
-    container "https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/22/2206e95daa31b0ebb953967a6addc7c21eb740f3ea5da4d3651c0161d99195a5/data"
-    // Singularity: https://wave.seqera.io/view/builds/bd-9c711c96ce59e29a_1?_gl=1*mvshhs*_gcl_au*MTI1MzgxOTA5MC4xNzY4MjM1MzM1
+
+    conda (workflow.containerEngine in ['singularity', 'apptainer', 'docker'] ? null : "${moduleDir}/environment.yml")
+    container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
+        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/22/2206e95daa31b0ebb953967a6addc7c21eb740f3ea5da4d3651c0161d99195a5/data' :
+        'community.wave.seqera.io/library/coverm_seqkit_spring_strobealign_csvtk:9c711c96ce59e29a' }"
 
     input:
     tuple val(meta) , path(spring), path(tsv_gz)
