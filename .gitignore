@@ -11,9 +11,6 @@ databases/*
 __pycache__/
 **/zenodo/*
 *.pyc
-<<<<<<< HEAD
-.tmp*/
-=======
 .cursor/
 .bin/
->>>>>>> 54cdc318849bd7bb277caf3a04a4f52eec5c86b6
+.tmp*/
