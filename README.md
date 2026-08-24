@@ -6,9 +6,7 @@
 
 
 > [!WARNING]
-> UHVDB/toolkit is under active development and external testing. Only only singularity/Apptainer are currently supported. Stay tuned for an improved codebase, documentation, and Conda/Mamba/Docker functionality!
-
-
+> This repo contains a DEPRECATED version the pipeline which is only compatible with Singularity/Apptainer and contains redundant processing steps. Please see UHVDB/toolkit for the new version of the pipeline.
 
 ## Introduction
 **UHVB/toolkit** is a Nextflow pipeline for updating and utilizing the Unified Human Virome Database (UHVDB).
